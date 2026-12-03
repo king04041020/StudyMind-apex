@@ -1865,6 +1865,8 @@ class _ProfilePage extends StatelessWidget {
         padding: const EdgeInsets.all(18),
         children: [
           _pageHeader('PROFIL DU CHASSEUR', 'Tes statistiques et préférences'),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WelcomeGuidePage(onFinish: () async { Navigator.of(context).pop(); }))), icon: const Icon(Icons.help_outline), label: const Text('Revoir le guide')),
           const SizedBox(height: 14),
           _panel(
             child: Row(
@@ -2207,7 +2209,7 @@ class CompanionSetupGate extends StatelessWidget {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(body: Center(child: CircularProgressIndicator(color: systemBlue)));
         }
-        if (snapshot.hasData && snapshot.data!.exists) return child;
+        if (snapshot.hasData && snapshot.data!.exists) return WelcomeGuideGate(child: child);
         if (snapshot.hasError) {
           return Scaffold(body: Center(child: Padding(
             padding: const EdgeInsets.all(24),
@@ -2324,6 +2326,74 @@ class _CompanionSetupPageState extends State<CompanionSetupPage> {
     ))),
   );
 }
+
+ 
+class WelcomeGuideGate extends StatelessWidget {
+  const WelcomeGuideGate({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return child;
+    final profile = FirebaseFirestore.instance.collection('users').doc(user.uid);
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: profile.snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator(color: systemBlue)));
+        }
+        if (snapshot.data?.data()?['guideCompleted'] == true) return child;
+        return WelcomeGuidePage(onFinish: () async {
+          await profile.set({'guideCompleted': true, 'guideCompletedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+        });
+      },
+    );
+  }
+}
+
+class WelcomeGuidePage extends StatelessWidget {
+  const WelcomeGuidePage({super.key, required this.onFinish});
+  final Future<void> Function() onFinish;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(child: Center(child: SingleChildScrollView(
+      padding: const EdgeInsets.all(22),
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Icon(Icons.auto_awesome, color: kavelyntGold, size: 48),
+          const SizedBox(height: 12),
+          const Text('GUIDE DE DÉPART', textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
+          const SizedBox(height: 18),
+          _guideStep(Icons.account_tree_outlined, 'Organise tes cours', 'Crée tes espaces de cours, puis ajoute les contenus à réviser.'),
+          _guideStep(Icons.auto_awesome, 'Travaille avec l’IA', 'Demande des explications, des fiches et des exercices adaptés à tes documents.'),
+          _guideStep(Icons.assignment_turned_in_outlined, 'Progresse avec les quêtes', 'Termine tes exercices et tes quêtes pour gagner des PR et monter en rang.'),
+          _guideStep(Icons.shield_outlined, 'Ton Gardien t’accompagne', 'Ton Gardien et le nom de ta mascotte sont enregistrés sur ton compte.'),
+          const SizedBox(height: 18),
+          FilledButton(onPressed: () async {
+            try { await onFinish(); } catch (_) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible d’enregistrer le guide. Réessaie.')));
+            }
+          }, child: const Text('Commencer KAVELYNT')),
+        ],
+      )),
+    ))),
+  );
+}
+
+Widget _guideStep(IconData icon, String title, String detail) => Padding(
+  padding: const EdgeInsets.only(bottom: 10),
+  child: _panel(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Icon(icon, color: kavelyntGold, size: 28),
+    const SizedBox(width: 12),
+    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+      const SizedBox(height: 4),
+      Text(detail, style: const TextStyle(color: Colors.white70)),
+    ])),
+  ])),
+);
 
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key, required this.child, required this.onAuthenticated});
