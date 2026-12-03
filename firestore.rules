@@ -6,30 +6,7 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if signedIn() && request.auth.uid == userId;
-      allow create: if signedIn() && request.auth.uid == userId
-        && !request.resource.data.keys().hasAny(['role', 'admin', 'studymindAdmin']);
-      allow update: if signedIn() && request.auth.uid == userId
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'admin', 'studymindAdmin']);
-      allow delete: if false;
-      match /{subcollection}/{documentId} {
-        allow read, write: if signedIn() && request.auth.uid == userId
-          && subcollection != 'roles' && subcollection != 'systemIdentity';
-      }
-      // Autorise les sous-collections imbriquées appartenant au même utilisateur
-      // (ex. assistantChats/main/messages/{messageId}), sans ouvrir les données d'autrui.
-      match /{subcollection}/{nestedPath=**} {
-        allow read, write: if signedIn() && request.auth.uid == userId
-          && subcollection != 'roles' && subcollection != 'systemIdentity';
-      }
-    }
-    match /users/{userId}/systemIdentity/{documentId} {
-      allow read: if signedIn() && request.auth.uid == userId;
-      allow create: if signedIn() && request.auth.uid == userId
-        && !exists(/databases/$(database)/documents/users/$(userId)/systemIdentity/main)
-        && documentId == 'main'
-        && request.resource.data.keys().hasOnly(['mascotName', 'guardian', 'assignedAt', 'schemaVersion'])
-        && request.resource.data.mascotName in ['NEXAR','KAIROS','VYRAK','KIKO','MOKI','NYXO','KAYN','NOVA','LYNX']
-        && request.resource.data.guardian in ['Phénix','Dragon','Griffon'];
+      allow create, update, delete: if false;
       allow update, delete: if false;
     }
     match /adminAudit/{entryId} {
