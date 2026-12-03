@@ -14,6 +14,7 @@ import 'firebase_web_options.dart';
 import 'firebase_web_config_missing_app.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1850,6 +1851,142 @@ class _CourseSecretQuestPageState extends State<CourseSecretQuestPage> {
   );
 }
 
+
+class ProfilePhotoEditor extends StatefulWidget {
+  const ProfilePhotoEditor({super.key});
+  @override
+  State<ProfilePhotoEditor> createState() => _ProfilePhotoEditorState();
+}
+
+class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
+  String? _photoUrl;
+  String _gender = 'Je préfère ne pas répondre';
+  bool _busy = false;
+
+  DocumentReference<Map<String, dynamic>>? get _profileRef {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return null;
+    return FirebaseFirestore.instance.collection('users').doc(uid);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final snapshot = await _profileRef?.get();
+      if (!mounted) return;
+      setState(() {
+        _photoUrl = snapshot?.data()?['photoUrl']?.toString();
+        _gender = snapshot?.data()?['gender']?.toString() ?? _gender;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    if (_busy) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      final picked = await ImagePicker().pickImage(source: source, imageQuality: 82, maxWidth: 1200);
+      if (picked == null) return;
+      setState(() => _busy = true);
+      final bytes = await picked.readAsBytes();
+      if (bytes.length > 5 * 1024 * 1024) throw Exception('La photo doit faire moins de 5 Mo.');
+      final ref = FirebaseStorage.instance.ref().child('profilePhotos/${user.uid}/avatar');
+      await ref.putData(bytes, SettableMetadata(contentType: picked.mimeType ?? 'image/jpeg'));
+      final url = await ref.getDownloadURL();
+      await _profileRef!.set({'photoUrl': url}, SetOptions(merge: true));
+      if (mounted) setState(() => _photoUrl = url);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Photo non enregistrée : $error')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _deletePhoto() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await FirebaseStorage.instance.ref().child('profilePhotos/${user.uid}/avatar').delete();
+      await _profileRef!.set({'photoUrl': FieldValue.delete()}, SetOptions(merge: true));
+      if (mounted) setState(() => _photoUrl = null);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Suppression impossible : $error')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _editPseudo() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final controller = TextEditingController(text: user.displayName ?? '');
+    final value = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Modifier le pseudo'),
+      content: TextField(controller: controller, maxLength: 24, decoration: const InputDecoration(labelText: 'Pseudo (3 à 24 caractères)')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Enregistrer')),
+      ],
+    ));
+    controller.dispose();
+    if (value == null) return;
+    if (value.length < 3 || value.length > 24) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le pseudo doit contenir de 3 à 24 caractères.')));
+      return;
+    }
+    try {
+      await user.updateDisplayName(value);
+      await _profileRef!.set({'pseudo': value}, SetOptions(merge: true));
+      if (mounted) setState(() {});
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Modification impossible : $error')));
+    }
+  }
+
+  Future<void> _saveGender(String value) async {
+    setState(() => _gender = value);
+    try { await _profileRef?.set({'gender': value}, SetOptions(merge: true)); }
+    catch (error) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Préférence non enregistrée : $error'))); }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    return _panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        CircleAvatar(radius: 34, backgroundColor: panelBlue,
+          backgroundImage: _photoUrl == null ? null : NetworkImage(_photoUrl!),
+          child: _photoUrl == null ? const Icon(Icons.person, color: systemBlue, size: 38) : null),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(user?.displayName ?? 'Ton pseudo', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+          Text(user?.email ?? '', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+        ])),
+        IconButton(onPressed: _editPseudo, icon: const Icon(Icons.edit_outlined, color: systemBlue), tooltip: 'Modifier le pseudo'),
+      ]),
+      const SizedBox(height: 10),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        OutlinedButton.icon(onPressed: _busy ? null : () => _pickPhoto(ImageSource.gallery), icon: const Icon(Icons.photo_library_outlined), label: const Text('Galerie')),
+        OutlinedButton.icon(onPressed: _busy ? null : () => _pickPhoto(ImageSource.camera), icon: const Icon(Icons.photo_camera_outlined), label: const Text('Caméra')),
+        if (_photoUrl != null) TextButton.icon(onPressed: _busy ? null : _deletePhoto, icon: const Icon(Icons.delete_outline), label: const Text('Supprimer')),
+      ]),
+      if (_busy) const LinearProgressIndicator(),
+      const SizedBox(height: 8),
+      DropdownButtonFormField<String>(value: _gender,
+        decoration: const InputDecoration(labelText: 'Genre (facultatif)', border: OutlineInputBorder()),
+        items: const ['Je préfère ne pas répondre','Femme','Homme','Autre'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+        onChanged: (v) { if (v != null) _saveGender(v); }),
+    ]));
+  }
+}
+
 class _ProfilePage extends StatelessWidget {
   const _ProfilePage({
     required this.points,
@@ -1883,6 +2020,8 @@ class _ProfilePage extends StatelessWidget {
           const SizedBox(height: 10),
           OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WelcomeGuidePage(onFinish: () async { Navigator.of(context).pop(); }))), icon: const Icon(Icons.help_outline), label: const Text('Revoir le guide')),
           const SizedBox(height: 14),
+          const ProfilePhotoEditor(),
+          const SizedBox(height: 12),
           _panel(
             child: Row(
               children: [
