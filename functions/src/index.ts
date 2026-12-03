@@ -113,3 +113,25 @@ export const founderDirectAppointAdmin = onCall(async (request) => {
   await db.collection('adminAudit').add({ action: 'founder_direct_appoint_admin', targetUid, actorUid: uid, at: FieldValue.serverTimestamp() });
   return { status: 'approved_directly_by_founder' };
 });
+
+
+export const founderUpdateCompanionIdentity = onCall(async (request) => {
+  const uid = requireUser(request);
+  requireFounder(uid);
+  const targetUid = String(request.data?.targetUid ?? '').trim();
+  const mascotName = String(request.data?.mascotName ?? '').trim().toUpperCase();
+  const guardian = String(request.data?.guardian ?? '').trim();
+  const allowedNames = ['NEXAR', 'KAIROS', 'VYRAK', 'KIKO', 'MOKI', 'NYXO', 'KAYN', 'NOVA', 'LYNX'];
+  const allowedGuardians = ['Phénix', 'Dragon', 'Griffon'];
+  if (!targetUid || !allowedNames.includes(mascotName) || !allowedGuardians.includes(guardian)) {
+    throw new HttpsError('invalid-argument', 'Identité de mascotte ou Gardien invalide.');
+  }
+  await db.collection('users').doc(targetUid).collection('systemIdentity').doc('main').set({
+    mascotName, guardian, updatedAt: FieldValue.serverTimestamp(), updatedBy: uid,
+  }, { merge: true });
+  await db.collection('adminAudit').add({
+    action: 'update_companion_identity', targetUid, actorUid: uid,
+    mascotName, guardian, at: FieldValue.serverTimestamp(),
+  });
+  return { status: 'updated' };
+});
