@@ -78,3 +78,24 @@ export const founderUpdateCompanionIdentity = onCall(async (request) => {
   });
   return { status: 'updated' };
 });
+
+ 
+export const assignCompanionIdentity = onCall(async (request) => {
+  const uid = requireUser(request);
+  const mascotName = String(request.data?.mascotName ?? '').trim().toUpperCase();
+  const allowedNames = ['NEXAR', 'KAIROS', 'VYRAK', 'KIKO', 'MOKI', 'NYXO', 'KAYN', 'NOVA', 'LYNX'];
+  if (!allowedNames.includes(mascotName)) {
+    throw new HttpsError('invalid-argument', 'Nom de mascotte invalide.');
+  }
+  const ref = db.collection('users').doc(uid).collection('systemIdentity').doc('main');
+  const guardians = ['Phénix', 'Dragon', 'Griffon'];
+  const guardian = guardians[Math.floor(Math.random() * guardians.length)];
+  await db.runTransaction(async (transaction) => {
+    const existing = await transaction.get(ref);
+    if (existing.exists) throw new HttpsError('already-exists', 'Ton Gardien et le nom de ta mascotte sont déjà attribués.');
+    transaction.create(ref, {
+      mascotName, guardian, assignedAt: FieldValue.serverTimestamp(), schemaVersion: 1,
+    });
+  });
+  return { mascotName, guardian };
+});
