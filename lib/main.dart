@@ -1869,10 +1869,10 @@ class _ProfilePage extends StatelessWidget {
           _panel(
             child: Row(
               children: [
-                const CircleAvatar(
+                CircleAvatar(
                   radius: 30,
-                  backgroundColor: Color(0xFF123B58),
-                  child: Icon(Icons.person, color: systemBlue, size: 34),
+                  backgroundColor: const Color(0xFF123B58),
+                  child: const Icon(Icons.person, color: systemBlue, size: 34),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -1886,6 +1886,8 @@ class _ProfilePage extends StatelessWidget {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
+                      Text(FirebaseAuth.instance.currentUser?.displayName ?? 'Ton profil'),
+                      Text(FirebaseAuth.instance.currentUser?.email ?? '', style: const TextStyle(color: Colors.white60, fontSize: 11)),
                       Text('$points points de réussite'),
                     ],
                   ),
@@ -2350,6 +2352,8 @@ class FirebaseLoginPage extends StatefulWidget {
 class _FirebaseLoginPageState extends State<FirebaseLoginPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _pseudo = TextEditingController();
+  String _gender = 'Je préfère ne pas répondre';
   bool _register = false;
   bool _busy = false;
   String? _error;
@@ -2358,17 +2362,25 @@ class _FirebaseLoginPageState extends State<FirebaseLoginPage> {
     try {
       final email = _email.text.trim();
       if (_register) {
-        await FirebaseAuth.instance.createUserWithEmailAndPassword(email: email, password: _password.text);
+        final pseudo = _pseudo.text.trim();
+        if (pseudo.length < 3 || pseudo.length > 24) throw Exception('Choisis un pseudo de 3 à 24 caractères.');
+        final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(email: email, password: _password.text);
+        await credential.user?.updateDisplayName(pseudo);
+        if (credential.user != null) {
+          await FirebaseFirestore.instance.collection('users').doc(credential.user!.uid).set({
+            'pseudo': pseudo, 'gender': _gender, 'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
       } else {
         await FirebaseAuth.instance.signInWithEmailAndPassword(email: email, password: _password.text);
       }
     } on FirebaseAuthException catch (e) {
       setState(() => _error = e.message ?? e.code);
-    } catch (_) { setState(() => _error = 'Connexion impossible. Vérifie Internet et réessaie.'); }
+    } catch (error) { setState(() => _error = error.toString().replaceFirst('Exception: ', '')); }
     if (mounted) setState(() => _busy = false);
   }
   @override
-  void dispose() { _email.dispose(); _password.dispose(); super.dispose(); }
+  void dispose() { _email.dispose(); _password.dispose(); _pseudo.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext context) => Scaffold(
     body: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Column(
@@ -2377,6 +2389,12 @@ class _FirebaseLoginPageState extends State<FirebaseLoginPage> {
         const SizedBox(height: 16), const Text('KAVELYNT', textAlign: TextAlign.center, style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 3)),
         const SizedBox(height: 8), Text(_register ? 'Créer ton compte' : 'Connexion Firebase', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
         const SizedBox(height: 24),
+        if (_register) ...[
+          TextField(controller: _pseudo, textCapitalization: TextCapitalization.none, decoration: const InputDecoration(labelText: 'Pseudo (3 à 24 caractères)', border: OutlineInputBorder())),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(value: _gender, decoration: const InputDecoration(labelText: 'Genre (facultatif)'), items: const ['Je préfère ne pas répondre','Femme','Homme','Autre'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) { if (v != null) setState(() => _gender = v); }),
+          const SizedBox(height: 12),
+        ],
         TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Adresse e-mail', border: OutlineInputBorder())),
         const SizedBox(height: 12), TextField(controller: _password, obscureText: true, decoration: const InputDecoration(labelText: 'Mot de passe', border: OutlineInputBorder())),
         if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
