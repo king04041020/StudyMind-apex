@@ -2659,6 +2659,8 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
   bool _sending = false;
   bool _loadingHistory = true;
   String? _error;
+  String _userPseudo = 'Moi';
+  String? _userPhotoUrl;
 
   CollectionReference<Map<String, dynamic>>? get _chatMessages {
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -2670,6 +2672,22 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
   void initState() {
     super.initState();
     _loadHistory();
+    _loadUserProfile();
+  }
+
+  Future<void> _loadUserProfile() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      final snapshot = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      if (!mounted) return;
+      setState(() {
+        _userPseudo = user.displayName ?? snapshot.data()?['pseudo']?.toString() ?? 'Moi';
+        _userPhotoUrl = snapshot.data()?['photoUrl']?.toString();
+      });
+    } catch (_) {
+      if (mounted) setState(() => _userPseudo = user.displayName ?? 'Moi');
+    }
   }
 
   Future<void> _loadHistory() async {
@@ -2761,7 +2779,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
       actions: const [],
     ),
     body: Column(children:[
-      Expanded(child: _messages.isEmpty ? Center(child: Text('Pose une question à ${widget.assistantName}. Le contenu de ta matière sera transmis si disponible.')) : ListView.builder(padding:const EdgeInsets.all(16), itemCount:_messages.length, itemBuilder:(context,index){ final m=_messages[index]; final mine=m['role']=='user'; return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft, child: Container(margin:const EdgeInsets.symmetric(vertical:6), padding:const EdgeInsets.all(12), constraints:const BoxConstraints(maxWidth:340), decoration:BoxDecoration(color:mine?const Color(0xFF124A68):panelBlue,borderRadius:BorderRadius.circular(14)), child:Text(m['text']??'')));})),
+      Expanded(child: _messages.isEmpty ? Center(child: Text('Pose une question à ${widget.assistantName}. Le contenu de ta matière sera transmis si disponible.')) : ListView.builder(padding:const EdgeInsets.all(16), itemCount:_messages.length, itemBuilder:(context,index){ final m=_messages[index]; final mine=m['role']=='user'; return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft, child: Container(margin:const EdgeInsets.symmetric(vertical:6), padding:const EdgeInsets.all(12), constraints:const BoxConstraints(maxWidth:340), decoration:BoxDecoration(color:mine?const Color(0xFF124A68):panelBlue,borderRadius:BorderRadius.circular(14)), child: mine ? Row(mainAxisSize:MainAxisSize.min, crossAxisAlignment:CrossAxisAlignment.start, children:[CircleAvatar(radius:13,backgroundImage:_userPhotoUrl == null ? null : NetworkImage(_userPhotoUrl!),child:_userPhotoUrl == null ? const Icon(Icons.person,size:15) : null),const SizedBox(width:8),Flexible(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_userPseudo,style:const TextStyle(fontSize:10,fontWeight:FontWeight.bold,color:Colors.white70)),const SizedBox(height:3),Text(m['text']??'')]))]) : Text(m['text']??'')));})),
       if (_error != null) Padding(padding:const EdgeInsets.symmetric(horizontal:12), child:Text(_error!,style:const TextStyle(color:Colors.redAccent))),
       if (_sending) const LinearProgressIndicator(),
       SafeArea(top:false, child:Padding(padding:const EdgeInsets.all(12), child:Row(children:[Expanded(child:TextField(controller:_controller,minLines:1,maxLines:4,enabled:!_sending,onSubmitted:(_)=>_send(),decoration:const InputDecoration(hintText:'Écris ta question…',border:OutlineInputBorder()))),const SizedBox(width:8),IconButton.filled(onPressed:_sending?null:_send,icon:const Icon(Icons.send))]))),
