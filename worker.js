@@ -109,7 +109,6 @@ export default {
       if (url.pathname === "/api/generate") {
         const task = String(body.task || "").toLowerCase();
         const language = String(body.language || "Français").slice(0, 40);
-      const conversationMode = String(body.conversationMode || "Études").slice(0, 40);
         const course = String(body.course || "Matière non précisée").slice(0, 120);
         const difficulty = String(body.difficulty || "Moyen").slice(0, 30);
         const source = String(body.text || "").trim().slice(0, 24000);
@@ -319,6 +318,7 @@ export default {
       const assistantName = String(body.assistantName || mode).slice(0, 80);
       const context = String(body.context || "").slice(0, 18000);
       const language = String(body.language || "Français").slice(0, 40);
+      const conversationMode = String(body.conversationMode || "Études").slice(0, 40);
       if (!message || message.length > 6000) return respond({ error: "Message vide ou trop long" }, 400);
       const identities = {
         KING: "Tu es KING, un assistant pédagogique stratégique, exigeant et motivant.",
