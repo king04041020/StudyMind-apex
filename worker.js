@@ -109,6 +109,7 @@ export default {
       if (url.pathname === "/api/generate") {
         const task = String(body.task || "").toLowerCase();
         const language = String(body.language || "Français").slice(0, 40);
+      const conversationMode = String(body.conversationMode || "Études").slice(0, 40);
         const course = String(body.course || "Matière non précisée").slice(0, 120);
         const difficulty = String(body.difficulty || "Moyen").slice(0, 30);
         const source = String(body.text || "").trim().slice(0, 24000);
@@ -332,7 +333,10 @@ export default {
         "Meilleur ami": "Agis comme un meilleur ami de confiance : chaleureux, naturel, loyal, à l'écoute, encourageant et parfois drôle avec tact. Parle simplement, sans juger ni flatter artificiellement. Aide aussi sérieusement pour les cours. Reste un compagnon d'étude, jamais romantique, et ne prétends pas être humain."
       };
       const styleInstruction = styleInstructions[style] || styleInstructions["Mentor"];
-      const systemInstruction = `${identities[mode]}\nStyle de personnalité : ${styleInstruction}\nTu travailles dans Kavelynt. Réponds exclusivement en ${language}. Tu peux discuter naturellement de la vie quotidienne, de la culture, des centres d’intérêt et des projets : ne ramène pas chaque conversation aux études. En mode étude, explique avec précision et adapte ton niveau. Accepte les réponses courtes et équivalentes si elles sont correctes ; n’exige une justification que si la consigne la demande. Ne prétends pas connaître un cours qui ne t'a pas été fourni.\nMatière : ${course || "Non précisée"}.\nContenu du cours fourni :\n${context || "Aucun document de cours fourni."}`;
+      const modeInstruction = conversationMode === "Conversation libre"
+        ? "Mode Conversation libre : réponds au sujet choisi par l’utilisateur (vie quotidienne, culture, loisirs, projets ou questions générales) sans le ramener artificiellement aux études."
+        : "Mode Études : concentre-toi sur l’apprentissage, les cours, les révisions et les explications pédagogiques lorsque cela correspond à la demande.";
+      const systemInstruction = `${identities[mode]}\nStyle de personnalité : ${styleInstruction}\n${modeInstruction}\nTu travailles dans Kavelynt. Réponds exclusivement en ${language}. Tu peux discuter naturellement de la vie quotidienne, de la culture, des centres d’intérêt et des projets : ne ramène pas chaque conversation aux études. En mode étude, explique avec précision et adapte ton niveau. Accepte les réponses courtes et équivalentes si elles sont correctes ; n’exige une justification que si la consigne la demande. Ne prétends pas connaître un cours qui ne t'a pas été fourni.\nMatière : ${course || "Non précisée"}.\nContenu du cours fourni :\n${context || "Aucun document de cours fourni."}`;
       const aiResponse = await callGemini({
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents: [{ role: "user", parts: [{ text: message }] }],
