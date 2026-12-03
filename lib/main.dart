@@ -843,6 +843,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
       MaterialPageRoute(
         builder: (_) => ExercisePage(
           course: course,
+          language: _language,
           alreadySubmitted: _completedExercises.contains(exerciseId),
           onAward: _award,
           onSubmitted: () {
@@ -1339,12 +1340,14 @@ class ExercisePage extends StatefulWidget {
   const ExercisePage({
     super.key,
     required this.course,
+    required this.language,
     required this.onAward,
     required this.alreadySubmitted,
     required this.onSubmitted,
   });
 
   final Course course;
+  final String language;
   final void Function(int, String) onAward;
   final bool alreadySubmitted;
   final VoidCallback onSubmitted;
@@ -1377,7 +1380,7 @@ class _ExercisePageState extends State<ExercisePage> {
     final response = await http.post(
       Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate'),
       headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
-      body: jsonEncode({'task': task, 'course': widget.course.name, 'text': widget.course.content, 'answer': answer, 'difficulty': _difficulty}),
+      body: jsonEncode({'task': task, 'course': widget.course.name, 'text': widget.course.content, 'answer': answer, 'difficulty': _difficulty, 'language': widget.language}),
     ).timeout(const Duration(seconds: 100));
     Map<String, dynamic> data;
     try {
