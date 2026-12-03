@@ -14,7 +14,7 @@ service cloud.firestore {
       allow delete: if false;
       match /{subcollection}/{documentId} {
         allow read, write: if signedIn() && request.auth.uid == userId
-          && subcollection != 'roles';
+          && subcollection != 'roles' && subcollection != 'systemIdentity';
       }
       // Autorise les sous-collections imbriquées appartenant au même utilisateur
       // (ex. assistantChats/main/messages/{messageId}), sans ouvrir les données d'autrui.
@@ -22,6 +22,16 @@ service cloud.firestore {
         allow read, write: if signedIn() && request.auth.uid == userId
           && subcollection != 'roles';
       }
+    }
+    match /users/{userId}/systemIdentity/{documentId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn() && request.auth.uid == userId
+        && !exists(/databases/$(database)/documents/users/$(userId)/systemIdentity/main)
+        && documentId == 'main'
+        && request.resource.data.keys().hasOnly(['mascotName', 'guardian', 'assignedAt', 'schemaVersion'])
+        && request.resource.data.mascotName in ['NEXAR','KAIROS','VYRAK','KIKO','MOKI','NYXO','KAYN','NOVA','LYNX']
+        && request.resource.data.guardian in ['Phénix','Dragon','Griffon'];
+      allow update, delete: if false;
     }
     match /adminCandidates/{candidateId} {
       allow read: if isFounder() || isAdmin() || (signedIn() && request.auth.uid == candidateId);
