@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'file_bytes_stub.dart' if (dart.library.io) 'file_bytes_io.dart';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
@@ -361,7 +362,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
       ),
       navigatorKey: _navigatorKey,
       scaffoldMessengerKey: _messengerKey,
-      home: AuthGate(onAuthenticated: _syncCloudCourses, child: Scaffold(
+      home: AuthGate(onAuthenticated: _syncCloudCourses, child: CompanionSetupGate(child: Scaffold(
         body: SafeArea(
           child: _loading
               ? const Center(
@@ -435,7 +436,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
                   ),
                 ],
               ),
-      )),
+      ))),
     );
   }
 
@@ -1875,6 +1876,22 @@ class _ProfilePage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
+          StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: FirebaseAuth.instance.currentUser == null ? null : FirebaseFirestore.instance
+                .collection('users').doc(FirebaseAuth.instance.currentUser!.uid)
+                .collection('systemIdentity').doc('main').snapshots(),
+            builder: (context, snapshot) {
+              final data = snapshot.data?.data() ?? {};
+              final mascot = data['mascotName']?.toString() ?? 'À choisir';
+              final guardian = data['guardian']?.toString() ?? 'À invoquer';
+              return Card(child: ListTile(
+                leading: const Icon(Icons.shield_moon_outlined, color: kavelyntGold, size: 30),
+                title: Text('Mascotte : $mascot'),
+                subtitle: Text('Gardien : $guardian • attribution définitive'),
+              ));
+            },
+          ),
+          const SizedBox(height: 12),
           Card(
             child: ListTile(
               leading: const Icon(
@@ -2140,6 +2157,142 @@ void _comingSoon(BuildContext context, String feature) {
   );
 }
 
+
+
+class CompanionSetupGate extends StatelessWidget {
+  const CompanionSetupGate({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return child;
+    final identityRef = FirebaseFirestore.instance
+        .collection('users').doc(user.uid)
+        .collection('systemIdentity').doc('main');
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: identityRef.snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator(color: systemBlue)));
+        }
+        if (snapshot.hasData && snapshot.data!.exists) return child;
+        if (snapshot.hasError) {
+          return Scaffold(body: Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.cloud_off, color: Colors.orangeAccent, size: 42),
+              const SizedBox(height: 12),
+              const Text('Impossible de charger ton identité KAVELYNT. Vérifie ta connexion.'),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: () => (context as Element).markNeedsBuild(), child: const Text('Réessayer')),
+            ]),
+          )));
+        }
+        return const CompanionSetupPage();
+      },
+    );
+  }
+}
+
+class CompanionSetupPage extends StatefulWidget {
+  const CompanionSetupPage({super.key});
+  @override
+  State<CompanionSetupPage> createState() => _CompanionSetupPageState();
+}
+
+class _CompanionSetupPageState extends State<CompanionSetupPage> {
+  static const names = ['NEXAR', 'KAIROS', 'VYRAK', 'KIKO', 'MOKI', 'NYXO', 'KAYN', 'NOVA', 'LYNX'];
+  static const guardians = ['Phénix', 'Dragon', 'Griffon'];
+  String _mascotName = 'NOVA';
+  bool _spinning = false;
+  String? _error;
+
+  Future<void> _invokeGuardian() async {
+    if (_spinning) return;
+    setState(() { _spinning = true; _error = null; });
+    await Future.delayed(const Duration(milliseconds: 2600));
+    final guardian = guardians[math.Random.secure().nextInt(guardians.length)];
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(user.uid)
+          .collection('systemIdentity').doc('main').set({
+        'mascotName': _mascotName,
+        'guardian': guardian,
+        'assignedAt': FieldValue.serverTimestamp(),
+        'schemaVersion': 1,
+      });
+    } catch (error) {
+      if (mounted) setState(() { _spinning = false; _error = 'Enregistrement impossible. Vérifie ta connexion puis réessaie. ($error)'; });
+      return;
+    }
+    if (mounted) setState(() => _spinning = false);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ton Gardien est le $guardian.')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(child: Center(child: SingleChildScrollView(
+      padding: const EdgeInsets.all(22),
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Icon(Icons.auto_awesome, color: kavelyntGold, size: 48),
+          const SizedBox(height: 14),
+          const Text('BIENVENUE DANS KAVELYNT', textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+          const SizedBox(height: 8),
+          const Text('Choisis le nom de ton compagnon, puis invoque ton Gardien.',
+            textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+          const SizedBox(height: 24),
+          _panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('1. NOM DE TA MASCOTTE', style: TextStyle(color: systemBlue, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              value: _mascotName,
+              decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'Nom définitif'),
+              items: names.map((name) => DropdownMenuItem(value: name, child: Text(name))).toList(),
+              onChanged: _spinning ? null : (value) { if (value != null) setState(() => _mascotName = value); },
+            ),
+            const SizedBox(height: 6),
+            const Text('Ce nom sera définitif. Seul le fondateur pourra exceptionnellement le modifier.',
+              style: TextStyle(color: Colors.white60, fontSize: 12)),
+          ])),
+          const SizedBox(height: 16),
+          _panel(child: Column(children: [
+            const Text('2. INVOQUE TON GARDIEN', style: TextStyle(color: systemBlue, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 14),
+            AnimatedRotation(
+              turns: _spinning ? 7 : 0,
+              duration: const Duration(milliseconds: 2500),
+              curve: Curves.easeOutCubic,
+              child: Container(width: 150, height: 150,
+                decoration: BoxDecoration(shape: BoxShape.circle,
+                  gradient: const SweepGradient(colors: [kavelyntGold, kavelyntPurple, systemBlue, kavelyntGold]),
+                  boxShadow: [BoxShadow(color: kavelyntPurple.withOpacity(.35), blurRadius: 28)]),
+                child: const Center(child: Icon(Icons.auto_awesome, color: Colors.white, size: 64))),
+            ),
+            const SizedBox(height: 12),
+            const Text('Phénix • Dragon • Griffon', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            const Text('La roulette attribue un Gardien au hasard. Ton choix sera définitif.',
+              textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 12)),
+            const SizedBox(height: 16),
+            if (_error != null) Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+            SizedBox(width: double.infinity, child: FilledButton.icon(
+              onPressed: _spinning ? null : _invokeGuardian,
+              icon: _spinning ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.casino),
+              label: Text(_spinning ? 'La roulette tourne…' : 'Invoquer mon Gardien'),
+            )),
+          ])),
+        ],
+      )),
+    ))),
+  );
+}
 
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key, required this.child, required this.onAuthenticated});
