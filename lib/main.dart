@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math' as math;
 import 'file_bytes_stub.dart' if (dart.library.io) 'file_bytes_io.dart';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
