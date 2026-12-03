@@ -75,6 +75,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
   String _assistantIdentity = 'KING';
   String _customAssistantName = 'Mon assistant';
   String _language = 'Français';
+  String _conversationMode = 'Études';
 
   List<Course> _courses = [];
   List<Map<String, String>> _aiQuests = [];
@@ -123,6 +124,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
       _assistantIdentity = storedIdentity == 'Garçon' || legacyBestFriend ? 'KING' : storedIdentity == 'Fille' ? 'QUEEN' : storedIdentity;
       _customAssistantName = prefs.getString('customAssistantName') ?? 'Mon assistant';
       _language = prefs.getString('appLanguage') ?? 'Français';
+      _conversationMode = prefs.getString('conversationMode') ?? 'Études';
       _assistantName = prefs.getString('assistantName') ??
           (_assistantIdentity == 'QUEEN' ? 'QUEEN' : _assistantIdentity == 'PERSONNALISÉ' ? _customAssistantName : 'KING');
       _assistantStyle = legacyBestFriend ? 'Meilleur ami' : (prefs.getString('assistantStyle') ?? 'Mentor');
@@ -174,6 +176,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
             _assistantStyle = legacyBestFriend ? 'Meilleur ami' : (cloudData['assistantStyle']?.toString() ?? _assistantStyle);
             _customAssistantName = cloudData['customAssistantName']?.toString() ?? _customAssistantName;
             _language = cloudData['appLanguage']?.toString() ?? _language;
+            _conversationMode = cloudData['conversationMode']?.toString() ?? _conversationMode;
             _aiQuests = cloudData['aiQuests'] is List ? (cloudData['aiQuests'] as List).whereType<Map>().map((e) => Map<String,String>.from(e)).toList() : _aiQuests;
             _completedQuestIds = cloudData['completedQuestIds'] is List ? (cloudData['completedQuestIds'] as List).map((e)=>e.toString()).toSet() : _completedQuestIds;
             _questCycle = cloudData['questCycle']?.toString() ?? _questCycle;
@@ -196,7 +199,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
     'aiQuests': _aiQuests, 'completedQuestIds': _completedQuestIds.toList(), 'questCycle': _questCycle,
     'questGenerationsThisWeek': _questGenerationsThisWeek, 'questGenerationWeek': _questGenerationWeek,
     'assistantIdentity': _assistantIdentity, 'assistantName': _assistantName,
-    'assistantStyle': _assistantStyle, 'customAssistantName': _customAssistantName, 'appLanguage': _language,
+    'assistantStyle': _assistantStyle, 'customAssistantName': _customAssistantName, 'appLanguage': _language, 'conversationMode': _conversationMode,
     'updatedAt': FieldValue.serverTimestamp(),
   };
 
@@ -264,6 +267,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
     await prefs.setString('assistantName', _assistantName);
     await prefs.setString('assistantStyle', _assistantStyle);
     await prefs.setString('appLanguage', _language);
+    await prefs.setString('conversationMode', _conversationMode);
     await prefs.setString(
       'courses',
       jsonEncode(_courses.map((course) => course.toJson()).toList()),
@@ -410,12 +414,14 @@ class _KavelyntAppState extends State<KavelyntApp> {
                       onAssistantChanged: _changeAssistant,
                       language: _language,
                       onLanguageChanged: _changeLanguage,
+                      conversationMode: _conversationMode,
+                      onConversationModeChanged: _changeConversationMode,
                     ),
                   ],
                 ),
         ),
         floatingActionButton: _loading ? null : FloatingActionButton.extended(
-          onPressed: () => _navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => AssistantChatPage(mode: _assistantIdentity, style: _assistantStyle, course: _courses.isNotEmpty ? _courses.first.name : '', courseContext: _courses.isNotEmpty ? _courses.first.content : '', assistantName: _assistantName, language: _language))),
+          onPressed: () => _navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => AssistantChatPage(mode: _assistantIdentity, style: _assistantStyle, course: _courses.isNotEmpty ? _courses.first.name : '', courseContext: _courses.isNotEmpty ? _courses.first.content : '', assistantName: _assistantName, language: _language, conversationMode: _conversationMode))),
           icon: const Icon(Icons.auto_awesome), label: const Text('IA'),
         ),
         bottomNavigationBar: _loading
@@ -448,6 +454,11 @@ class _KavelyntAppState extends State<KavelyntApp> {
 
   void _changeTab(int index) {
     setState(() => _tab = index);
+    _saveData();
+  }
+
+  void _changeConversationMode(String mode) {
+    setState(() => _conversationMode = mode);
     _saveData();
   }
 
@@ -1849,6 +1860,8 @@ class _ProfilePage extends StatelessWidget {
     required this.onAssistantChanged,
     required this.language,
     required this.onLanguageChanged,
+    required this.conversationMode,
+    required this.onConversationModeChanged,
   });
 
   final int points;
@@ -1859,6 +1872,8 @@ class _ProfilePage extends StatelessWidget {
   final void Function(String, String, [String?]) onAssistantChanged;
   final String language;
   final ValueChanged<String> onLanguageChanged;
+  final String conversationMode;
+  final ValueChanged<String> onConversationModeChanged;
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -1913,6 +1928,16 @@ class _ProfilePage extends StatelessWidget {
               ));
             },
           ),
+          const SizedBox(height: 12),
+          Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('MODE DE CONVERSATION', style: TextStyle(color: systemBlue, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(value: conversationMode, decoration: const InputDecoration(border: OutlineInputBorder()),
+              items: const ['Études','Conversation libre'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+              onChanged: (v) { if (v != null) onConversationModeChanged(v); }),
+            const SizedBox(height: 6),
+            const Text('En conversation libre, l’IA suit le sujet de discussion sans ramener automatiquement aux cours.', style: TextStyle(color: Colors.white60, fontSize: 12)),
+          ]))),
           const SizedBox(height: 12),
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('LANGUE DE RÉPONSE', style: TextStyle(color: systemBlue, fontWeight: FontWeight.bold)),
@@ -2476,13 +2501,14 @@ class _FirebaseLoginPageState extends State<FirebaseLoginPage> {
 }
 
 class AssistantChatPage extends StatefulWidget {
-  const AssistantChatPage({super.key, required this.mode, required this.style, required this.course, this.courseContext = '', this.assistantName = 'KING', this.language = 'Français'});
+  const AssistantChatPage({super.key, required this.mode, required this.style, required this.course, this.courseContext = '', this.assistantName = 'KING', this.language = 'Français', this.conversationMode = 'Études'});
   final String mode;
   final String style;
   final String course;
   final String courseContext;
   final String assistantName;
   final String language;
+  final String conversationMode;
   @override
   State<AssistantChatPage> createState() => _AssistantChatPageState();
 }
@@ -2549,7 +2575,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
       final token = await user.getIdToken(true);
       final response = await http.post(Uri.parse('$workerUrl/api/chat'),
         headers: {'Content-Type':'application/json','Authorization':'Bearer $token'},
-        body: jsonEncode({'message':question,'mode':widget.mode,'style':widget.style,'course':widget.course,'assistantName':widget.assistantName,'context':widget.courseContext,'language':widget.language})).timeout(const Duration(seconds: 70));
+        body: jsonEncode({'message':question,'mode':widget.mode,'style':widget.style,'course':widget.course,'assistantName':widget.assistantName,'context':widget.courseContext,'language':widget.language,'conversationMode':widget.conversationMode})).timeout(const Duration(seconds: 70));
       Map<String, dynamic> data;
       try {
         final decoded = jsonDecode(response.body);
