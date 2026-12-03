@@ -34,7 +34,7 @@ jobs:
         run: flutter pub get
       - name: Build Flutter web for GitHub Pages
         run: |
-          flutter build web --release --base-href /StudyMind-apex/ \
+          flutter build web --release --no-tree-shake-icons --base-href /StudyMind-apex/ \
             --dart-define=FIREBASE_WEB_API_KEY=${{ secrets.FIREBASE_WEB_API_KEY }} \
             --dart-define=FIREBASE_WEB_APP_ID=${{ secrets.FIREBASE_WEB_APP_ID }} \
             --dart-define=FIREBASE_WEB_MESSAGING_SENDER_ID=${{ secrets.FIREBASE_WEB_MESSAGING_SENDER_ID }} \
