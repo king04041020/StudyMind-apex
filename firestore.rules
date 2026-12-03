@@ -3,7 +3,6 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function isFounder() { return signedIn() && request.auth.uid == 'npOeGPmuHXQtQbkJZqcJwWz71y62'; }
-    function isAdmin() { return signedIn() && request.auth.token.studymindAdmin == true; }
 
     match /users/{userId} {
       allow read: if signedIn() && request.auth.uid == userId;
@@ -20,7 +19,7 @@ service cloud.firestore {
       // (ex. assistantChats/main/messages/{messageId}), sans ouvrir les données d'autrui.
       match /{subcollection}/{nestedPath=**} {
         allow read, write: if signedIn() && request.auth.uid == userId
-          && subcollection != 'roles';
+          && subcollection != 'roles' && subcollection != 'systemIdentity';
       }
     }
     match /users/{userId}/systemIdentity/{documentId} {
@@ -32,10 +31,6 @@ service cloud.firestore {
         && request.resource.data.mascotName in ['NEXAR','KAIROS','VYRAK','KIKO','MOKI','NYXO','KAYN','NOVA','LYNX']
         && request.resource.data.guardian in ['Phénix','Dragon','Griffon'];
       allow update, delete: if false;
-    }
-    match /adminCandidates/{candidateId} {
-      allow read: if isFounder() || isAdmin() || (signedIn() && request.auth.uid == candidateId);
-      allow write: if false;
     }
     match /adminAudit/{entryId} {
       allow read: if isFounder();
