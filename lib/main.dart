@@ -398,6 +398,8 @@ class _KavelyntAppState extends State<KavelyntApp> {
                       onSummary: _showSummary,
                       onSecretQuest: _openCourseSecretQuest,
                       onDeleteCourses: _deleteCourses,
+                      onAddChapter: _addChapter,
+                      onAddSubPoint: _addSubPoint,
                       onArchive: () => _navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => const StudyArtifactArchivePage())),
                     ),
                     _QuestsPage(
@@ -783,6 +785,59 @@ class _KavelyntAppState extends State<KavelyntApp> {
     }
   }
 
+
+  Future<void> _addChapter(Course course) async {
+    if (course.chapters.length >= 5) {
+      _messengerKey.currentState?.showSnackBar(const SnackBar(content: Text('Limite atteinte : 5 chapitres maximum par matière.')));
+      return;
+    }
+    final name = TextEditingController();
+    final content = TextEditingController();
+    final result = await showDialog<bool>(context: _navigatorKey.currentContext!, builder: (ctx) => AlertDialog(
+      title: Text('Ajouter un chapitre • ${course.name}'),
+      content: SizedBox(width: double.maxFinite, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: name, decoration: const InputDecoration(labelText: 'Nom du chapitre')),
+        const SizedBox(height: 10),
+        TextField(controller: content, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: 'Contenu du chapitre (facultatif)')),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ajouter')),
+      ],
+    ));
+    if (result == true && name.text.trim().isNotEmpty) {
+      setState(() => course.chapters.add(StudyChapter(name: name.text.trim(), content: content.text.trim())));
+      await _saveData();
+    }
+    name.dispose(); content.dispose();
+  }
+
+  Future<void> _addSubPoint(Course course, StudyChapter chapter) async {
+    if (chapter.subPoints.length >= 7) {
+      _messengerKey.currentState?.showSnackBar(const SnackBar(content: Text('Limite atteinte : 7 sous-points maximum par chapitre.')));
+      return;
+    }
+    final name = TextEditingController();
+    final content = TextEditingController();
+    final result = await showDialog<bool>(context: _navigatorKey.currentContext!, builder: (ctx) => AlertDialog(
+      title: Text('Ajouter un sous-point • ${chapter.name}'),
+      content: SizedBox(width: double.maxFinite, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: name, decoration: const InputDecoration(labelText: 'Nom du sous-point')),
+        const SizedBox(height: 10),
+        TextField(controller: content, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: 'Contenu du sous-point (facultatif)')),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ajouter')),
+      ],
+    ));
+    if (result == true && name.text.trim().isNotEmpty) {
+      setState(() => chapter.subPoints.add(StudySubPoint(name: name.text.trim(), content: content.text.trim())));
+      await _saveData();
+    }
+    name.dispose(); content.dispose();
+  }
+
   Future<void> _importCourse() async {
     try {
       final result = await FilePicker.platform.pickFiles(
@@ -875,35 +930,75 @@ class _KavelyntAppState extends State<KavelyntApp> {
   }
 }
 
+
+class StudySubPoint {
+  StudySubPoint({required this.name, this.content = '', this.revisionSheetsCreated = 0, List<String>? photoUrls})
+      : photoUrls = photoUrls ?? [];
+  final String name;
+  final String content;
+  int revisionSheetsCreated;
+  final List<String> photoUrls;
+  Map<String, dynamic> toJson() => {'name': name, 'content': content, 'revisionSheetsCreated': revisionSheetsCreated, 'photoUrls': photoUrls};
+  factory StudySubPoint.fromJson(Map<String, dynamic> json) => StudySubPoint(
+    name: json['name']?.toString() ?? 'Sous-point',
+    content: json['content']?.toString() ?? '',
+    revisionSheetsCreated: (json['revisionSheetsCreated'] as num?)?.toInt() ?? 0,
+    photoUrls: (json['photoUrls'] as List?)?.map((e) => e.toString()).toList(),
+  );
+}
+
+class StudyChapter {
+  StudyChapter({required this.name, this.content = '', List<StudySubPoint>? subPoints,
+    this.revisionSheetsCreated = 0, this.exerciseGenerations = 0, this.pdfDownloads = 0, List<String>? photoUrls})
+      : subPoints = subPoints ?? [], photoUrls = photoUrls ?? [];
+  final String name;
+  final String content;
+  final List<StudySubPoint> subPoints;
+  int revisionSheetsCreated;
+  int exerciseGenerations;
+  int pdfDownloads;
+  final List<String> photoUrls;
+  Map<String, dynamic> toJson() => {
+    'name': name, 'content': content, 'subPoints': subPoints.map((e) => e.toJson()).toList(),
+    'revisionSheetsCreated': revisionSheetsCreated, 'exerciseGenerations': exerciseGenerations,
+    'pdfDownloads': pdfDownloads, 'photoUrls': photoUrls,
+  };
+  factory StudyChapter.fromJson(Map<String, dynamic> json) => StudyChapter(
+    name: json['name']?.toString() ?? 'Chapitre',
+    content: json['content']?.toString() ?? '',
+    subPoints: (json['subPoints'] as List?)?.whereType<Map>().map((e) => StudySubPoint.fromJson(Map<String, dynamic>.from(e))).toList(),
+    revisionSheetsCreated: (json['revisionSheetsCreated'] as num?)?.toInt() ?? 0,
+    exerciseGenerations: (json['exerciseGenerations'] as num?)?.toInt() ?? 0,
+    pdfDownloads: (json['pdfDownloads'] as num?)?.toInt() ?? 0,
+    photoUrls: (json['photoUrls'] as List?)?.map((e) => e.toString()).toList(),
+  );
+}
+
 class Course {
-  Course({required this.name, required this.detail, required this.icon, this.content = ''});
+  Course({required this.name, required this.detail, required this.icon, this.content = '', List<StudyChapter>? chapters})
+      : chapters = chapters ?? [];
 
   final String name;
   final String detail;
   final IconData icon;
   final String content;
+  final List<StudyChapter> chapters;
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'detail': detail,
-        'iconCodePoint': icon.codePoint,
-        'fontFamily': icon.fontFamily,
-        'fontPackage': icon.fontPackage,
-        'content': content,
-      };
+    'name': name, 'detail': detail, 'iconCodePoint': icon.codePoint,
+    'fontFamily': icon.fontFamily, 'fontPackage': icon.fontPackage, 'content': content,
+    'chapters': chapters.map((e) => e.toJson()).toList(),
+  };
 
-  factory Course.fromJson(Map<String, dynamic> json) {
-    return Course(
-      name: json['name'] as String? ?? 'Matière',
-      detail: json['detail'] as String? ?? '',
-      content: json['content'] as String? ?? '',
-      icon: IconData(
-        json['iconCodePoint'] as int? ?? Icons.auto_stories.codePoint,
-        fontFamily: json['fontFamily'] as String? ?? 'MaterialIcons',
-        fontPackage: json['fontPackage'] as String?,
-      ),
-    );
-  }
+  factory Course.fromJson(Map<String, dynamic> json) => Course(
+    name: json['name'] as String? ?? 'Matière',
+    detail: json['detail'] as String? ?? '',
+    content: json['content'] as String? ?? '',
+    chapters: (json['chapters'] as List?)?.whereType<Map>().map((e) => StudyChapter.fromJson(Map<String, dynamic>.from(e))).toList(),
+    icon: IconData(json['iconCodePoint'] as int? ?? Icons.auto_stories.codePoint,
+      fontFamily: json['fontFamily'] as String? ?? 'MaterialIcons',
+      fontPackage: json['fontPackage'] as String?),
+  );
 }
 
 class _RankPromotionDialog extends StatefulWidget {
@@ -1122,7 +1217,7 @@ class _CoursesPage extends StatefulWidget {
     required this.courses, required this.onAdd, required this.onExercise,
     required this.onImport, required this.onTakePhoto, required this.onWorksheet,
     required this.onSummary, required this.onSecretQuest,
-    required this.onDeleteCourses, required this.onArchive,
+    required this.onDeleteCourses, required this.onAddChapter, required this.onAddSubPoint, required this.onArchive,
   });
   final List<Course> courses;
   final VoidCallback onAdd;
@@ -1133,6 +1228,8 @@ class _CoursesPage extends StatefulWidget {
   final void Function(Course) onSummary;
   final void Function(Course) onSecretQuest;
   final void Function(List<Course>) onDeleteCourses;
+  final void Function(Course) onAddChapter;
+  final void Function(Course, StudyChapter) onAddSubPoint;
   final VoidCallback onArchive;
   @override
   State<_CoursesPage> createState() => _CoursesPageState();
@@ -1193,6 +1290,35 @@ class _CoursesPageState extends State<_CoursesPage> {
               leading: Checkbox(value: _selected.contains(course.name), onChanged: (value) => setState(() { if (value == true) { _selected.add(course.name); } else { _selected.remove(course.name); } })),
               title: Text(course.name, style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Text(course.detail),
+            ),
+            ExpansionTile(
+              tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+              title: Text('Chapitres (${course.chapters.length}/5)', style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: const Text('Développe cette matière en chapitres et sous-points'),
+              children: [
+                if (course.chapters.length < 5)
+                  ListTile(leading: const Icon(Icons.add_circle_outline, color: systemBlue),
+                    title: const Text('Ajouter un chapitre'),
+                    trailing: Text('${5-course.chapters.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                    onTap: () => widget.onAddChapter(course)),
+                ...course.chapters.map((chapter) => ExpansionTile(
+                  tilePadding: const EdgeInsets.only(left: 16, right: 8),
+                  title: Text(chapter.name),
+                  subtitle: Text('Sous-points ${chapter.subPoints.length}/7 • Fiches ${chapter.revisionSheetsCreated}/3 • Exercices ${chapter.exerciseGenerations}/3 • PDF ${chapter.pdfDownloads}/3'),
+                  children: [
+                    if (chapter.subPoints.length < 7)
+                      ListTile(leading: const Icon(Icons.add, color: systemBlue),
+                        title: const Text('Ajouter un sous-point'),
+                        trailing: Text('${7-chapter.subPoints.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                        onTap: () => widget.onAddSubPoint(course, chapter)),
+                    ...chapter.subPoints.map((point) => ListTile(
+                      leading: const Icon(Icons.subdirectory_arrow_right, color: kavelyntGold),
+                      title: Text(point.name),
+                      subtitle: Text('Fiches ${point.revisionSheetsCreated}/2 • Photos ${point.photoUrls.length}'),
+                    )),
+                  ],
+                )),
+              ],
             ),
             Row(children: [
               Expanded(child: TextButton.icon(onPressed: () => widget.onSummary(course), icon: const Icon(Icons.summarize_outlined), label: const Text('Fiche'))),
