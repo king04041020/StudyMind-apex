@@ -1,6 +1,12 @@
 name: Deploy Kavelynt Firebase backend
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'functions/**'
+      - 'firestore.rules'
+      - '.github/workflows/deploy-firebase.yml'
   workflow_dispatch:
 
 permissions:
