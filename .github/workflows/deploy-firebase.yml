@@ -30,7 +30,7 @@ jobs:
 
       - name: Install and build Functions
         run: |
-          npm ci --prefix functions
+          npm install --prefix functions
           npm run build --prefix functions
 
       - name: Configure Firebase parameters and Gemini secret
