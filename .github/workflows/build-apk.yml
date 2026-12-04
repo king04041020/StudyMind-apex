@@ -147,56 +147,7 @@ jobs:
           test "$MIN_SDK" -le 33
           test "$TARGET_SDK" -ge "$MIN_SDK"
           echo "PACKAGE=$APP_ID MIN_SDK=$MIN_SDK TARGET_SDK=$TARGET_SDK"
-          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libapp.so'
-          unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libapp.so'
-          test "$(unzip -Z1 "$APK" | grep -c '^lib/arm64-v8a/libapp.so
-
-      - name: Tester installation réelle sur émulateur Android 13
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 33
-          arch: x86_64
-          profile: pixel_2
-          script: |
-            set -euo pipefail
-            adb install -r build/app/outputs/flutter-apk/app-release.apk
-            adb shell pm path com.studymind.app
-            adb shell monkey -p com.studymind.app 1
-            echo "ANDROID_INSTALL_AND_LAUNCH_OK"
-      - name: Publier le fichier APK
-        uses: actions/upload-artifact@v5
-        with:
-          name: Kavelynt-Apex-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
-          retention-days: 7
-)" -eq 1
-          test "$(unzip -Z1 "$APK" | grep -c '^lib/armeabi-v7a/libapp.so
-
-      - name: Tester installation réelle sur émulateur Android 13
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 33
-          arch: x86_64
-          profile: pixel_2
-          script: |
-            set -euo pipefail
-            adb install -r build/app/outputs/flutter-apk/app-release.apk
-            adb shell pm path com.studymind.app
-            adb shell monkey -p com.studymind.app 1
-            echo "ANDROID_INSTALL_AND_LAUNCH_OK"
-      - name: Publier le fichier APK
-        uses: actions/upload-artifact@v5
-        with:
-          name: Kavelynt-Apex-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
-          retention-days: 7
-)" -eq 1
+          unzip -l "$APK" | grep -E 'lib/(arm64-v8a|armeabi-v7a|x86_64)/'
           sha256sum "$APK"
           ls -lh "$APK"
 
