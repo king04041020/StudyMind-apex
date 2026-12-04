@@ -95,7 +95,7 @@ jobs:
           set -euo pipefail
           for attempt in 1 2 3 4 5; do
             echo "Tentative Gradle $attempt/5"
-            if flutter build apk --release --no-tree-shake-icons; then
+            if flutter build apk --release --no-tree-shake-icons --target-platform android-arm,android-arm64; then
               exit 0
             fi
             if [ "$attempt" -lt 5 ]; then
@@ -125,7 +125,7 @@ jobs:
           fi
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           # Align first, then sign. Never modify the APK after signing.
-          "$BUILD_TOOLS/zipalign" -f -v 4 "$APK" "$APK.aligned"
+          "$BUILD_TOOLS/zipalign" -f -P 16 -v 4 "$APK" "$APK.aligned"
           mv "$APK.aligned" "$APK"
           "$BUILD_TOOLS/apksigner" sign \
             --ks "$HOME/.android/debug.keystore" \
@@ -135,7 +135,7 @@ jobs:
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true "$APK"
-          "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
+          "$BUILD_TOOLS/zipalign" -c -P 16 -v 4 "$APK"
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/apk-signature.txt
           # V1 is optional for modern Android; V2 and V3 are required here.
           grep -F "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apk-signature.txt
@@ -148,6 +148,7 @@ jobs:
           test "$TARGET_SDK" -ge "$MIN_SDK"
           echo "PACKAGE=$APP_ID MIN_SDK=$MIN_SDK TARGET_SDK=$TARGET_SDK"
           unzip -l "$APK" | grep -E 'lib/(arm64-v8a|armeabi-v7a|x86_64)/'
+          sha256sum "$APK"
           ls -lh "$APK"
 
       - name: Tester installation réelle sur émulateur Android 13
