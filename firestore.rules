@@ -7,7 +7,22 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if signedIn() && request.auth.uid == userId;
       allow create, update, delete: if false;
-      allow update, delete: if false;
+
+      // Une identité peut être créée une seule fois par son propriétaire.
+      // Elle reste ensuite immuable côté client.
+      match /systemIdentity/{identityId} {
+        allow read: if signedIn() && request.auth.uid == userId;
+        allow create: if signedIn()
+          && request.auth.uid == userId
+          && identityId == 'main'
+          && request.resource.data.keys().hasOnly(['mascotName', 'guardian', 'assignedAt', 'schemaVersion'])
+          && request.resource.data.keys().hasAll(['mascotName', 'guardian', 'assignedAt', 'schemaVersion'])
+          && request.resource.data.mascotName in ['NEXAR', 'KAIROS', 'VYRAK', 'KIKO', 'MOKI', 'NYXO', 'KAYN', 'NOVA', 'LYNX']
+          && request.resource.data.guardian in ['Phénix', 'Dragon', 'Griffon']
+          && request.resource.data.assignedAt == request.time
+          && request.resource.data.schemaVersion == 1;
+        allow update, delete: if false;
+      }
     }
     match /adminAudit/{entryId} {
       allow read: if isFounder();
