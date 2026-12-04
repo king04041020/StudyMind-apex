@@ -13,6 +13,8 @@ import 'firebase_web_options.dart';
 import 'firebase_web_config_missing_app.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -73,6 +75,8 @@ class _KavelyntAppState extends State<KavelyntApp> {
   String _assistantStyle = 'Mentor';
   String _assistantIdentity = 'KING';
   String _customAssistantName = 'Mon assistant';
+  String _language = 'Français';
+  String _conversationMode = 'Études';
 
   List<Course> _courses = [];
   List<Map<String, String>> _aiQuests = [];
@@ -120,6 +124,8 @@ class _KavelyntAppState extends State<KavelyntApp> {
       final legacyBestFriend = storedIdentity == 'MEILLEUR AMI';
       _assistantIdentity = storedIdentity == 'Garçon' || legacyBestFriend ? 'KING' : storedIdentity == 'Fille' ? 'QUEEN' : storedIdentity;
       _customAssistantName = prefs.getString('customAssistantName') ?? 'Mon assistant';
+      _language = prefs.getString('appLanguage') ?? 'Français';
+      _conversationMode = prefs.getString('conversationMode') ?? 'Études';
       _assistantName = prefs.getString('assistantName') ??
           (_assistantIdentity == 'QUEEN' ? 'QUEEN' : _assistantIdentity == 'PERSONNALISÉ' ? _customAssistantName : 'KING');
       _assistantStyle = legacyBestFriend ? 'Meilleur ami' : (prefs.getString('assistantStyle') ?? 'Mentor');
@@ -170,6 +176,8 @@ class _KavelyntAppState extends State<KavelyntApp> {
             _assistantName = cloudData['assistantName']?.toString() ?? (legacyBestFriend ? 'KING' : _assistantName);
             _assistantStyle = legacyBestFriend ? 'Meilleur ami' : (cloudData['assistantStyle']?.toString() ?? _assistantStyle);
             _customAssistantName = cloudData['customAssistantName']?.toString() ?? _customAssistantName;
+            _language = cloudData['appLanguage']?.toString() ?? _language;
+            _conversationMode = cloudData['conversationMode']?.toString() ?? _conversationMode;
             _aiQuests = cloudData['aiQuests'] is List ? (cloudData['aiQuests'] as List).whereType<Map>().map((e) => Map<String,String>.from(e)).toList() : _aiQuests;
             _completedQuestIds = cloudData['completedQuestIds'] is List ? (cloudData['completedQuestIds'] as List).map((e)=>e.toString()).toSet() : _completedQuestIds;
             _questCycle = cloudData['questCycle']?.toString() ?? _questCycle;
@@ -192,7 +200,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
     'aiQuests': _aiQuests, 'completedQuestIds': _completedQuestIds.toList(), 'questCycle': _questCycle,
     'questGenerationsThisWeek': _questGenerationsThisWeek, 'questGenerationWeek': _questGenerationWeek,
     'assistantIdentity': _assistantIdentity, 'assistantName': _assistantName,
-    'assistantStyle': _assistantStyle, 'customAssistantName': _customAssistantName,
+    'assistantStyle': _assistantStyle, 'customAssistantName': _customAssistantName, 'appLanguage': _language, 'conversationMode': _conversationMode,
     'updatedAt': FieldValue.serverTimestamp(),
   };
 
@@ -229,7 +237,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
     final token = await user.getIdToken(true);
     final response = await http.post(Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate'),
       headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
-      body: jsonEncode({'task': task, 'course': course.name, 'text': course.content, 'answer': answer, 'difficulty': difficulty}),
+      body: jsonEncode({'task': task, 'course': course.name, 'text': course.content, 'answer': answer, 'difficulty': difficulty, 'language': _language}),
     ).timeout(const Duration(seconds: 100));
     Map<String, dynamic> data;
     try {
@@ -259,6 +267,8 @@ class _KavelyntAppState extends State<KavelyntApp> {
     await prefs.setString('customAssistantName', _customAssistantName);
     await prefs.setString('assistantName', _assistantName);
     await prefs.setString('assistantStyle', _assistantStyle);
+    await prefs.setString('appLanguage', _language);
+    await prefs.setString('conversationMode', _conversationMode);
     await prefs.setString(
       'courses',
       jsonEncode(_courses.map((course) => course.toJson()).toList()),
@@ -361,7 +371,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
       ),
       navigatorKey: _navigatorKey,
       scaffoldMessengerKey: _messengerKey,
-      home: AuthGate(onAuthenticated: _syncCloudCourses, child: Scaffold(
+      home: AuthGate(onAuthenticated: _syncCloudCourses, child: CompanionSetupGate(child: Scaffold(
         body: SafeArea(
           child: _loading
               ? const Center(
@@ -388,6 +398,8 @@ class _KavelyntAppState extends State<KavelyntApp> {
                       onSummary: _showSummary,
                       onSecretQuest: _openCourseSecretQuest,
                       onDeleteCourses: _deleteCourses,
+                      onAddChapter: _addChapter,
+                      onAddSubPoint: _addSubPoint,
                       onArchive: () => _navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => const StudyArtifactArchivePage())),
                     ),
                     _QuestsPage(
@@ -403,12 +415,16 @@ class _KavelyntAppState extends State<KavelyntApp> {
                       assistantStyle: _assistantStyle,
                       assistantIdentity: _assistantIdentity,
                       onAssistantChanged: _changeAssistant,
+                      language: _language,
+                      onLanguageChanged: _changeLanguage,
+                      conversationMode: _conversationMode,
+                      onConversationModeChanged: _changeConversationMode,
                     ),
                   ],
                 ),
         ),
         floatingActionButton: _loading ? null : FloatingActionButton.extended(
-          onPressed: () => _navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => AssistantChatPage(mode: _assistantIdentity, style: _assistantStyle, course: _courses.isNotEmpty ? _courses.first.name : '', courseContext: _courses.isNotEmpty ? _courses.first.content : '', assistantName: _assistantName))),
+          onPressed: () => _navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => AssistantChatPage(mode: _assistantIdentity, style: _assistantStyle, course: _courses.isNotEmpty ? _courses.first.name : '', courseContext: _courses.isNotEmpty ? _courses.first.content : '', assistantName: _assistantName, language: _language, conversationMode: _conversationMode))),
           icon: const Icon(Icons.auto_awesome), label: const Text('IA'),
         ),
         bottomNavigationBar: _loading
@@ -435,12 +451,22 @@ class _KavelyntAppState extends State<KavelyntApp> {
                   ),
                 ],
               ),
-      )),
+      ))),
     );
   }
 
   void _changeTab(int index) {
     setState(() => _tab = index);
+    _saveData();
+  }
+
+  void _changeConversationMode(String mode) {
+    setState(() => _conversationMode = mode);
+    _saveData();
+  }
+
+  void _changeLanguage(String language) {
+    setState(() => _language = language);
     _saveData();
   }
 
@@ -759,6 +785,59 @@ class _KavelyntAppState extends State<KavelyntApp> {
     }
   }
 
+
+  Future<void> _addChapter(Course course) async {
+    if (course.chapters.length >= 5) {
+      _messengerKey.currentState?.showSnackBar(const SnackBar(content: Text('Limite atteinte : 5 chapitres maximum par matière.')));
+      return;
+    }
+    final name = TextEditingController();
+    final content = TextEditingController();
+    final result = await showDialog<bool>(context: _navigatorKey.currentContext!, builder: (ctx) => AlertDialog(
+      title: Text('Ajouter un chapitre • ${course.name}'),
+      content: SizedBox(width: double.maxFinite, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: name, decoration: const InputDecoration(labelText: 'Nom du chapitre')),
+        const SizedBox(height: 10),
+        TextField(controller: content, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: 'Contenu du chapitre (facultatif)')),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ajouter')),
+      ],
+    ));
+    if (result == true && name.text.trim().isNotEmpty) {
+      setState(() => course.chapters.add(StudyChapter(name: name.text.trim(), content: content.text.trim())));
+      await _saveData();
+    }
+    name.dispose(); content.dispose();
+  }
+
+  Future<void> _addSubPoint(Course course, StudyChapter chapter) async {
+    if (chapter.subPoints.length >= 7) {
+      _messengerKey.currentState?.showSnackBar(const SnackBar(content: Text('Limite atteinte : 7 sous-points maximum par chapitre.')));
+      return;
+    }
+    final name = TextEditingController();
+    final content = TextEditingController();
+    final result = await showDialog<bool>(context: _navigatorKey.currentContext!, builder: (ctx) => AlertDialog(
+      title: Text('Ajouter un sous-point • ${chapter.name}'),
+      content: SizedBox(width: double.maxFinite, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: name, decoration: const InputDecoration(labelText: 'Nom du sous-point')),
+        const SizedBox(height: 10),
+        TextField(controller: content, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: 'Contenu du sous-point (facultatif)')),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ajouter')),
+      ],
+    ));
+    if (result == true && name.text.trim().isNotEmpty) {
+      setState(() => chapter.subPoints.add(StudySubPoint(name: name.text.trim(), content: content.text.trim())));
+      await _saveData();
+    }
+    name.dispose(); content.dispose();
+  }
+
   Future<void> _importCourse() async {
     try {
       final result = await FilePicker.platform.pickFiles(
@@ -831,6 +910,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
       MaterialPageRoute(
         builder: (_) => ExercisePage(
           course: course,
+          language: _language,
           alreadySubmitted: _completedExercises.contains(exerciseId),
           onAward: _award,
           onSubmitted: () {
@@ -850,35 +930,75 @@ class _KavelyntAppState extends State<KavelyntApp> {
   }
 }
 
+
+class StudySubPoint {
+  StudySubPoint({required this.name, this.content = '', this.revisionSheetsCreated = 0, List<String>? photoUrls})
+      : photoUrls = photoUrls ?? [];
+  final String name;
+  final String content;
+  int revisionSheetsCreated;
+  final List<String> photoUrls;
+  Map<String, dynamic> toJson() => {'name': name, 'content': content, 'revisionSheetsCreated': revisionSheetsCreated, 'photoUrls': photoUrls};
+  factory StudySubPoint.fromJson(Map<String, dynamic> json) => StudySubPoint(
+    name: json['name']?.toString() ?? 'Sous-point',
+    content: json['content']?.toString() ?? '',
+    revisionSheetsCreated: (json['revisionSheetsCreated'] as num?)?.toInt() ?? 0,
+    photoUrls: (json['photoUrls'] as List?)?.map((e) => e.toString()).toList(),
+  );
+}
+
+class StudyChapter {
+  StudyChapter({required this.name, this.content = '', List<StudySubPoint>? subPoints,
+    this.revisionSheetsCreated = 0, this.exerciseGenerations = 0, this.pdfDownloads = 0, List<String>? photoUrls})
+      : subPoints = subPoints ?? [], photoUrls = photoUrls ?? [];
+  final String name;
+  final String content;
+  final List<StudySubPoint> subPoints;
+  int revisionSheetsCreated;
+  int exerciseGenerations;
+  int pdfDownloads;
+  final List<String> photoUrls;
+  Map<String, dynamic> toJson() => {
+    'name': name, 'content': content, 'subPoints': subPoints.map((e) => e.toJson()).toList(),
+    'revisionSheetsCreated': revisionSheetsCreated, 'exerciseGenerations': exerciseGenerations,
+    'pdfDownloads': pdfDownloads, 'photoUrls': photoUrls,
+  };
+  factory StudyChapter.fromJson(Map<String, dynamic> json) => StudyChapter(
+    name: json['name']?.toString() ?? 'Chapitre',
+    content: json['content']?.toString() ?? '',
+    subPoints: (json['subPoints'] as List?)?.whereType<Map>().map((e) => StudySubPoint.fromJson(Map<String, dynamic>.from(e))).toList(),
+    revisionSheetsCreated: (json['revisionSheetsCreated'] as num?)?.toInt() ?? 0,
+    exerciseGenerations: (json['exerciseGenerations'] as num?)?.toInt() ?? 0,
+    pdfDownloads: (json['pdfDownloads'] as num?)?.toInt() ?? 0,
+    photoUrls: (json['photoUrls'] as List?)?.map((e) => e.toString()).toList(),
+  );
+}
+
 class Course {
-  Course({required this.name, required this.detail, required this.icon, this.content = ''});
+  Course({required this.name, required this.detail, required this.icon, this.content = '', List<StudyChapter>? chapters})
+      : chapters = chapters ?? [];
 
   final String name;
   final String detail;
   final IconData icon;
   final String content;
+  final List<StudyChapter> chapters;
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'detail': detail,
-        'iconCodePoint': icon.codePoint,
-        'fontFamily': icon.fontFamily,
-        'fontPackage': icon.fontPackage,
-        'content': content,
-      };
+    'name': name, 'detail': detail, 'iconCodePoint': icon.codePoint,
+    'fontFamily': icon.fontFamily, 'fontPackage': icon.fontPackage, 'content': content,
+    'chapters': chapters.map((e) => e.toJson()).toList(),
+  };
 
-  factory Course.fromJson(Map<String, dynamic> json) {
-    return Course(
-      name: json['name'] as String? ?? 'Matière',
-      detail: json['detail'] as String? ?? '',
-      content: json['content'] as String? ?? '',
-      icon: IconData(
-        json['iconCodePoint'] as int? ?? Icons.auto_stories.codePoint,
-        fontFamily: json['fontFamily'] as String? ?? 'MaterialIcons',
-        fontPackage: json['fontPackage'] as String?,
-      ),
-    );
-  }
+  factory Course.fromJson(Map<String, dynamic> json) => Course(
+    name: json['name'] as String? ?? 'Matière',
+    detail: json['detail'] as String? ?? '',
+    content: json['content'] as String? ?? '',
+    chapters: (json['chapters'] as List?)?.whereType<Map>().map((e) => StudyChapter.fromJson(Map<String, dynamic>.from(e))).toList(),
+    icon: IconData(json['iconCodePoint'] as int? ?? Icons.auto_stories.codePoint,
+      fontFamily: json['fontFamily'] as String? ?? 'MaterialIcons',
+      fontPackage: json['fontPackage'] as String?),
+  );
 }
 
 class _RankPromotionDialog extends StatefulWidget {
@@ -1097,7 +1217,7 @@ class _CoursesPage extends StatefulWidget {
     required this.courses, required this.onAdd, required this.onExercise,
     required this.onImport, required this.onTakePhoto, required this.onWorksheet,
     required this.onSummary, required this.onSecretQuest,
-    required this.onDeleteCourses, required this.onArchive,
+    required this.onDeleteCourses, required this.onAddChapter, required this.onAddSubPoint, required this.onArchive,
   });
   final List<Course> courses;
   final VoidCallback onAdd;
@@ -1108,6 +1228,8 @@ class _CoursesPage extends StatefulWidget {
   final void Function(Course) onSummary;
   final void Function(Course) onSecretQuest;
   final void Function(List<Course>) onDeleteCourses;
+  final void Function(Course) onAddChapter;
+  final void Function(Course, StudyChapter) onAddSubPoint;
   final VoidCallback onArchive;
   @override
   State<_CoursesPage> createState() => _CoursesPageState();
@@ -1168,6 +1290,35 @@ class _CoursesPageState extends State<_CoursesPage> {
               leading: Checkbox(value: _selected.contains(course.name), onChanged: (value) => setState(() { if (value == true) { _selected.add(course.name); } else { _selected.remove(course.name); } })),
               title: Text(course.name, style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: Text(course.detail),
+            ),
+            ExpansionTile(
+              tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+              title: Text('Chapitres (${course.chapters.length}/5)', style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: const Text('Développe cette matière en chapitres et sous-points'),
+              children: [
+                if (course.chapters.length < 5)
+                  ListTile(leading: const Icon(Icons.add_circle_outline, color: systemBlue),
+                    title: const Text('Ajouter un chapitre'),
+                    trailing: Text('${5-course.chapters.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                    onTap: () => widget.onAddChapter(course)),
+                ...course.chapters.map((chapter) => ExpansionTile(
+                  tilePadding: const EdgeInsets.only(left: 16, right: 8),
+                  title: Text(chapter.name),
+                  subtitle: Text('Sous-points ${chapter.subPoints.length}/7 • Fiches ${chapter.revisionSheetsCreated}/3 • Exercices ${chapter.exerciseGenerations}/3 • PDF ${chapter.pdfDownloads}/3'),
+                  children: [
+                    if (chapter.subPoints.length < 7)
+                      ListTile(leading: const Icon(Icons.add, color: systemBlue),
+                        title: const Text('Ajouter un sous-point'),
+                        trailing: Text('${7-chapter.subPoints.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                        onTap: () => widget.onAddSubPoint(course, chapter)),
+                    ...chapter.subPoints.map((point) => ListTile(
+                      leading: const Icon(Icons.subdirectory_arrow_right, color: kavelyntGold),
+                      title: Text(point.name),
+                      subtitle: Text('Fiches ${point.revisionSheetsCreated}/2 • Photos ${point.photoUrls.length}'),
+                    )),
+                  ],
+                )),
+              ],
             ),
             Row(children: [
               Expanded(child: TextButton.icon(onPressed: () => widget.onSummary(course), icon: const Icon(Icons.summarize_outlined), label: const Text('Fiche'))),
@@ -1327,12 +1478,14 @@ class ExercisePage extends StatefulWidget {
   const ExercisePage({
     super.key,
     required this.course,
+    required this.language,
     required this.onAward,
     required this.alreadySubmitted,
     required this.onSubmitted,
   });
 
   final Course course;
+  final String language;
   final void Function(int, String) onAward;
   final bool alreadySubmitted;
   final VoidCallback onSubmitted;
@@ -1365,7 +1518,7 @@ class _ExercisePageState extends State<ExercisePage> {
     final response = await http.post(
       Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate'),
       headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
-      body: jsonEncode({'task': task, 'course': widget.course.name, 'text': widget.course.content, 'answer': answer, 'difficulty': _difficulty}),
+      body: jsonEncode({'task': task, 'course': widget.course.name, 'text': widget.course.content, 'answer': answer, 'difficulty': _difficulty, 'language': widget.language}),
     ).timeout(const Duration(seconds: 100));
     Map<String, dynamic> data;
     try {
@@ -1824,6 +1977,142 @@ class _CourseSecretQuestPageState extends State<CourseSecretQuestPage> {
   );
 }
 
+
+class ProfilePhotoEditor extends StatefulWidget {
+  const ProfilePhotoEditor({super.key});
+  @override
+  State<ProfilePhotoEditor> createState() => _ProfilePhotoEditorState();
+}
+
+class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
+  String? _photoUrl;
+  String _gender = 'Je préfère ne pas répondre';
+  bool _busy = false;
+
+  DocumentReference<Map<String, dynamic>>? get _profileRef {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return null;
+    return FirebaseFirestore.instance.collection('users').doc(uid);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final snapshot = await _profileRef?.get();
+      if (!mounted) return;
+      setState(() {
+        _photoUrl = snapshot?.data()?['photoUrl']?.toString();
+        _gender = snapshot?.data()?['gender']?.toString() ?? _gender;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    if (_busy) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      final picked = await ImagePicker().pickImage(source: source, imageQuality: 82, maxWidth: 1200);
+      if (picked == null) return;
+      setState(() => _busy = true);
+      final bytes = await picked.readAsBytes();
+      if (bytes.length > 5 * 1024 * 1024) throw Exception('La photo doit faire moins de 5 Mo.');
+      final ref = FirebaseStorage.instance.ref().child('profilePhotos/${user.uid}/avatar');
+      await ref.putData(bytes, SettableMetadata(contentType: picked.mimeType ?? 'image/jpeg'));
+      final url = await ref.getDownloadURL();
+      await _profileRef!.set({'photoUrl': url}, SetOptions(merge: true));
+      if (mounted) setState(() => _photoUrl = url);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Photo non enregistrée : $error')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _deletePhoto() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await FirebaseStorage.instance.ref().child('profilePhotos/${user.uid}/avatar').delete();
+      await _profileRef!.set({'photoUrl': FieldValue.delete()}, SetOptions(merge: true));
+      if (mounted) setState(() => _photoUrl = null);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Suppression impossible : $error')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _editPseudo() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final controller = TextEditingController(text: user.displayName ?? '');
+    final value = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Modifier le pseudo'),
+      content: TextField(controller: controller, maxLength: 24, decoration: const InputDecoration(labelText: 'Pseudo (3 à 24 caractères)')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Enregistrer')),
+      ],
+    ));
+    controller.dispose();
+    if (value == null) return;
+    if (value.length < 3 || value.length > 24) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le pseudo doit contenir de 3 à 24 caractères.')));
+      return;
+    }
+    try {
+      await user.updateDisplayName(value);
+      await _profileRef!.set({'pseudo': value}, SetOptions(merge: true));
+      if (mounted) setState(() {});
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Modification impossible : $error')));
+    }
+  }
+
+  Future<void> _saveGender(String value) async {
+    setState(() => _gender = value);
+    try { await _profileRef?.set({'gender': value}, SetOptions(merge: true)); }
+    catch (error) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Préférence non enregistrée : $error'))); }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    return _panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        CircleAvatar(radius: 34, backgroundColor: panelBlue,
+          backgroundImage: _photoUrl == null ? null : NetworkImage(_photoUrl!),
+          child: _photoUrl == null ? const Icon(Icons.person, color: systemBlue, size: 38) : null),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(user?.displayName ?? 'Ton pseudo', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+          Text(user?.email ?? '', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+        ])),
+        IconButton(onPressed: _editPseudo, icon: const Icon(Icons.edit_outlined, color: systemBlue), tooltip: 'Modifier le pseudo'),
+      ]),
+      const SizedBox(height: 10),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        OutlinedButton.icon(onPressed: _busy ? null : () => _pickPhoto(ImageSource.gallery), icon: const Icon(Icons.photo_library_outlined), label: const Text('Galerie')),
+        OutlinedButton.icon(onPressed: _busy ? null : () => _pickPhoto(ImageSource.camera), icon: const Icon(Icons.photo_camera_outlined), label: const Text('Caméra')),
+        if (_photoUrl != null) TextButton.icon(onPressed: _busy ? null : _deletePhoto, icon: const Icon(Icons.delete_outline), label: const Text('Supprimer')),
+      ]),
+      if (_busy) const LinearProgressIndicator(),
+      const SizedBox(height: 8),
+      DropdownButtonFormField<String>(value: _gender,
+        decoration: const InputDecoration(labelText: 'Genre (facultatif)', border: OutlineInputBorder()),
+        items: const ['Je préfère ne pas répondre','Femme','Homme','Autre'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+        onChanged: (v) { if (v != null) _saveGender(v); }),
+    ]));
+  }
+}
+
 class _ProfilePage extends StatelessWidget {
   const _ProfilePage({
     required this.points,
@@ -1832,6 +2121,10 @@ class _ProfilePage extends StatelessWidget {
     required this.assistantStyle,
     required this.assistantIdentity,
     required this.onAssistantChanged,
+    required this.language,
+    required this.onLanguageChanged,
+    required this.conversationMode,
+    required this.onConversationModeChanged,
   });
 
   final int points;
@@ -1840,20 +2133,28 @@ class _ProfilePage extends StatelessWidget {
   final String assistantStyle;
   final String assistantIdentity;
   final void Function(String, String, [String?]) onAssistantChanged;
+  final String language;
+  final ValueChanged<String> onLanguageChanged;
+  final String conversationMode;
+  final ValueChanged<String> onConversationModeChanged;
 
   @override
   Widget build(BuildContext context) => ListView(
         padding: const EdgeInsets.all(18),
         children: [
           _pageHeader('PROFIL DU CHASSEUR', 'Tes statistiques et préférences'),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WelcomeGuidePage(onFinish: () async { Navigator.of(context).pop(); }))), icon: const Icon(Icons.help_outline), label: const Text('Revoir le guide')),
           const SizedBox(height: 14),
+          const ProfilePhotoEditor(),
+          const SizedBox(height: 12),
           _panel(
             child: Row(
               children: [
-                const CircleAvatar(
+                CircleAvatar(
                   radius: 30,
-                  backgroundColor: Color(0xFF123B58),
-                  child: Icon(Icons.person, color: systemBlue, size: 34),
+                  backgroundColor: const Color(0xFF123B58),
+                  child: const Icon(Icons.person, color: systemBlue, size: 34),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -1867,6 +2168,8 @@ class _ProfilePage extends StatelessWidget {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
+                      Text(FirebaseAuth.instance.currentUser?.displayName ?? 'Ton profil'),
+                      Text(FirebaseAuth.instance.currentUser?.email ?? '', style: const TextStyle(color: Colors.white60, fontSize: 11)),
                       Text('$points points de réussite'),
                     ],
                   ),
@@ -1874,6 +2177,43 @@ class _ProfilePage extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 12),
+          StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: FirebaseAuth.instance.currentUser == null ? null : FirebaseFirestore.instance
+                .collection('users').doc(FirebaseAuth.instance.currentUser!.uid)
+                .collection('systemIdentity').doc('main').snapshots(),
+            builder: (context, snapshot) {
+              final data = snapshot.data?.data() ?? {};
+              final mascot = data['mascotName']?.toString() ?? 'À choisir';
+              final guardian = data['guardian']?.toString() ?? 'À invoquer';
+              return Card(child: ListTile(
+                leading: const Icon(Icons.shield_moon_outlined, color: kavelyntGold, size: 30),
+                title: Text('Mascotte : $mascot'),
+                subtitle: Text('Gardien : $guardian • attribution définitive'),
+              ));
+            },
+          ),
+          const SizedBox(height: 12),
+          Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('MODE DE CONVERSATION', style: TextStyle(color: systemBlue, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(value: conversationMode, decoration: const InputDecoration(border: OutlineInputBorder()),
+              items: const ['Études','Conversation libre'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+              onChanged: (v) { if (v != null) onConversationModeChanged(v); }),
+            const SizedBox(height: 6),
+            const Text('En conversation libre, l’IA suit le sujet de discussion sans ramener automatiquement aux cours.', style: TextStyle(color: Colors.white60, fontSize: 12)),
+          ]))),
+          const SizedBox(height: 12),
+          Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('LANGUE DE RÉPONSE', style: TextStyle(color: systemBlue, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              value: language,
+              decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'Langue de l’application et de l’IA'),
+              items: const ['Français','English','Lingala','Swahili','العربية','Português','Español','日本語','Deutsch','한국어','Русский','中文','Lietuvių','Polski','हिन्दी','Ελληνικά','Türkçe'].map((item) => DropdownMenuItem(value: item, child: Text(item))).toList(),
+              onChanged: (value) { if (value != null) onLanguageChanged(value); },
+            ),
+          ]))),
           const SizedBox(height: 12),
           Card(
             child: ListTile(
@@ -2141,6 +2481,203 @@ void _comingSoon(BuildContext context, String feature) {
 }
 
 
+
+class CompanionSetupGate extends StatelessWidget {
+  const CompanionSetupGate({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return child;
+    final identityRef = FirebaseFirestore.instance
+        .collection('users').doc(user.uid)
+        .collection('systemIdentity').doc('main');
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: identityRef.snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator(color: systemBlue)));
+        }
+        if (snapshot.hasData && snapshot.data!.exists) return WelcomeGuideGate(child: child);
+        if (snapshot.hasError) {
+          return Scaffold(body: Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.cloud_off, color: Colors.orangeAccent, size: 42),
+              const SizedBox(height: 12),
+              const Text('Impossible de charger ton identité KAVELYNT. Vérifie ta connexion.'),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: () => (context as Element).markNeedsBuild(), child: const Text('Réessayer')),
+            ]),
+          )));
+        }
+        return const CompanionSetupPage();
+      },
+    );
+  }
+}
+
+class CompanionSetupPage extends StatefulWidget {
+  const CompanionSetupPage({super.key});
+  @override
+  State<CompanionSetupPage> createState() => _CompanionSetupPageState();
+}
+
+class _CompanionSetupPageState extends State<CompanionSetupPage> {
+  static const names = ['NEXAR', 'KAIROS', 'VYRAK', 'KIKO', 'MOKI', 'NYXO', 'KAYN', 'NOVA', 'LYNX'];
+  static const guardians = ['Phénix', 'Dragon', 'Griffon'];
+  String _mascotName = 'NOVA';
+  bool _spinning = false;
+  String? _error;
+
+  Future<void> _invokeGuardian() async {
+    if (_spinning) return;
+    setState(() { _spinning = true; _error = null; });
+    await Future.delayed(const Duration(milliseconds: 2600));
+    try {
+      final callable = FirebaseFunctions.instance.httpsCallable('assignCompanionIdentity');
+      final result = await callable.call({'mascotName': _mascotName});
+      final guardian = (result.data as Map)['guardian']?.toString() ?? 'Gardien';
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ton Gardien est le $guardian.')));
+    } on FirebaseFunctionsException catch (error) {
+      if (mounted) setState(() { _error = error.message ?? 'Attribution impossible. Réessaie.'; });
+    } catch (error) {
+      if (mounted) setState(() { _error = 'Enregistrement impossible. Vérifie ta connexion. ($error)'; });
+    } finally {
+      if (mounted) setState(() => _spinning = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(child: Center(child: SingleChildScrollView(
+      padding: const EdgeInsets.all(22),
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Icon(Icons.auto_awesome, color: kavelyntGold, size: 48),
+          const SizedBox(height: 14),
+          const Text('BIENVENUE DANS KAVELYNT', textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+          const SizedBox(height: 8),
+          const Text('Choisis le nom de ton compagnon, puis invoque ton Gardien.',
+            textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+          const SizedBox(height: 24),
+          _panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('1. NOM DE TA MASCOTTE', style: TextStyle(color: systemBlue, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              value: _mascotName,
+              decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'Nom définitif'),
+              items: names.map((name) => DropdownMenuItem(value: name, child: Text(name))).toList(),
+              onChanged: _spinning ? null : (value) { if (value != null) setState(() => _mascotName = value); },
+            ),
+            const SizedBox(height: 6),
+            const Text('Ce nom sera définitif. Seul le fondateur pourra exceptionnellement le modifier.',
+              style: TextStyle(color: Colors.white60, fontSize: 12)),
+          ])),
+          const SizedBox(height: 16),
+          _panel(child: Column(children: [
+            const Text('2. INVOQUE TON GARDIEN', style: TextStyle(color: systemBlue, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 14),
+            AnimatedRotation(
+              turns: _spinning ? 7 : 0,
+              duration: const Duration(milliseconds: 2500),
+              curve: Curves.easeOutCubic,
+              child: Container(width: 150, height: 150,
+                decoration: BoxDecoration(shape: BoxShape.circle,
+                  gradient: const SweepGradient(colors: [kavelyntGold, kavelyntPurple, systemBlue, kavelyntGold]),
+                  boxShadow: [BoxShadow(color: kavelyntPurple.withOpacity(.35), blurRadius: 28)]),
+                child: const Center(child: Icon(Icons.auto_awesome, color: Colors.white, size: 64))),
+            ),
+            const SizedBox(height: 12),
+            const Text('Phénix • Dragon • Griffon', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            const Text('La roulette attribue un Gardien au hasard. Ton choix sera définitif.',
+              textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 12)),
+            const SizedBox(height: 16),
+            if (_error != null) Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+            SizedBox(width: double.infinity, child: FilledButton.icon(
+              onPressed: _spinning ? null : _invokeGuardian,
+              icon: _spinning ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.casino),
+              label: Text(_spinning ? 'La roulette tourne…' : 'Invoquer mon Gardien'),
+            )),
+          ])),
+        ],
+      )),
+    ))),
+  );
+}
+
+ 
+class WelcomeGuideGate extends StatelessWidget {
+  const WelcomeGuideGate({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return child;
+    final profile = FirebaseFirestore.instance.collection('users').doc(user.uid);
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: profile.snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator(color: systemBlue)));
+        }
+        if (snapshot.data?.data()?['guideCompleted'] == true) return child;
+        return WelcomeGuidePage(onFinish: () async {
+          await profile.set({'guideCompleted': true, 'guideCompletedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+        });
+      },
+    );
+  }
+}
+
+class WelcomeGuidePage extends StatelessWidget {
+  const WelcomeGuidePage({super.key, required this.onFinish});
+  final Future<void> Function() onFinish;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(child: Center(child: SingleChildScrollView(
+      padding: const EdgeInsets.all(22),
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Icon(Icons.auto_awesome, color: kavelyntGold, size: 48),
+          const SizedBox(height: 12),
+          const Text('GUIDE DE DÉPART', textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
+          const SizedBox(height: 18),
+          _guideStep(Icons.account_tree_outlined, 'Organise tes cours', 'Crée tes espaces de cours, puis ajoute les contenus à réviser.'),
+          _guideStep(Icons.auto_awesome, 'Travaille avec l’IA', 'Demande des explications, des fiches et des exercices adaptés à tes documents.'),
+          _guideStep(Icons.assignment_turned_in_outlined, 'Progresse avec les quêtes', 'Termine tes exercices et tes quêtes pour gagner des PR et monter en rang.'),
+          _guideStep(Icons.shield_outlined, 'Ton Gardien t’accompagne', 'Ton Gardien et le nom de ta mascotte sont enregistrés sur ton compte.'),
+          const SizedBox(height: 18),
+          FilledButton(onPressed: () async {
+            try { await onFinish(); } catch (_) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible d’enregistrer le guide. Réessaie.')));
+            }
+          }, child: const Text('Commencer KAVELYNT')),
+        ],
+      )),
+    ))),
+  );
+}
+
+Widget _guideStep(IconData icon, String title, String detail) => Padding(
+  padding: const EdgeInsets.only(bottom: 10),
+  child: _panel(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Icon(icon, color: kavelyntGold, size: 28),
+    const SizedBox(width: 12),
+    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+      const SizedBox(height: 4),
+      Text(detail, style: const TextStyle(color: Colors.white70)),
+    ])),
+  ])),
+);
+
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key, required this.child, required this.onAuthenticated});
   final Widget child;
@@ -2168,6 +2705,8 @@ class FirebaseLoginPage extends StatefulWidget {
 class _FirebaseLoginPageState extends State<FirebaseLoginPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _pseudo = TextEditingController();
+  String _gender = 'Je préfère ne pas répondre';
   bool _register = false;
   bool _busy = false;
   String? _error;
@@ -2176,17 +2715,25 @@ class _FirebaseLoginPageState extends State<FirebaseLoginPage> {
     try {
       final email = _email.text.trim();
       if (_register) {
-        await FirebaseAuth.instance.createUserWithEmailAndPassword(email: email, password: _password.text);
+        final pseudo = _pseudo.text.trim();
+        if (pseudo.length < 3 || pseudo.length > 24) throw Exception('Choisis un pseudo de 3 à 24 caractères.');
+        final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(email: email, password: _password.text);
+        await credential.user?.updateDisplayName(pseudo);
+        if (credential.user != null) {
+          await FirebaseFirestore.instance.collection('users').doc(credential.user!.uid).set({
+            'pseudo': pseudo, 'gender': _gender, 'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
       } else {
         await FirebaseAuth.instance.signInWithEmailAndPassword(email: email, password: _password.text);
       }
     } on FirebaseAuthException catch (e) {
       setState(() => _error = e.message ?? e.code);
-    } catch (_) { setState(() => _error = 'Connexion impossible. Vérifie Internet et réessaie.'); }
+    } catch (error) { setState(() => _error = error.toString().replaceFirst('Exception: ', '')); }
     if (mounted) setState(() => _busy = false);
   }
   @override
-  void dispose() { _email.dispose(); _password.dispose(); super.dispose(); }
+  void dispose() { _email.dispose(); _password.dispose(); _pseudo.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext context) => Scaffold(
     body: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Column(
@@ -2195,6 +2742,12 @@ class _FirebaseLoginPageState extends State<FirebaseLoginPage> {
         const SizedBox(height: 16), const Text('KAVELYNT', textAlign: TextAlign.center, style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 3)),
         const SizedBox(height: 8), Text(_register ? 'Créer ton compte' : 'Connexion Firebase', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
         const SizedBox(height: 24),
+        if (_register) ...[
+          TextField(controller: _pseudo, textCapitalization: TextCapitalization.none, decoration: const InputDecoration(labelText: 'Pseudo (3 à 24 caractères)', border: OutlineInputBorder())),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(value: _gender, decoration: const InputDecoration(labelText: 'Genre (facultatif)'), items: const ['Je préfère ne pas répondre','Femme','Homme','Autre'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) { if (v != null) setState(() => _gender = v); }),
+          const SizedBox(height: 12),
+        ],
         TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Adresse e-mail', border: OutlineInputBorder())),
         const SizedBox(height: 12), TextField(controller: _password, obscureText: true, decoration: const InputDecoration(labelText: 'Mot de passe', border: OutlineInputBorder())),
         if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
@@ -2206,12 +2759,14 @@ class _FirebaseLoginPageState extends State<FirebaseLoginPage> {
 }
 
 class AssistantChatPage extends StatefulWidget {
-  const AssistantChatPage({super.key, required this.mode, required this.style, required this.course, this.courseContext = '', this.assistantName = 'KING'});
+  const AssistantChatPage({super.key, required this.mode, required this.style, required this.course, this.courseContext = '', this.assistantName = 'KING', this.language = 'Français', this.conversationMode = 'Études'});
   final String mode;
   final String style;
   final String course;
   final String courseContext;
   final String assistantName;
+  final String language;
+  final String conversationMode;
   @override
   State<AssistantChatPage> createState() => _AssistantChatPageState();
 }
@@ -2223,6 +2778,8 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
   bool _sending = false;
   bool _loadingHistory = true;
   String? _error;
+  String _userPseudo = 'Moi';
+  String? _userPhotoUrl;
 
   CollectionReference<Map<String, dynamic>>? get _chatMessages {
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -2234,6 +2791,22 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
   void initState() {
     super.initState();
     _loadHistory();
+    _loadUserProfile();
+  }
+
+  Future<void> _loadUserProfile() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      final snapshot = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      if (!mounted) return;
+      setState(() {
+        _userPseudo = user.displayName ?? snapshot.data()?['pseudo']?.toString() ?? 'Moi';
+        _userPhotoUrl = snapshot.data()?['photoUrl']?.toString();
+      });
+    } catch (_) {
+      if (mounted) setState(() => _userPseudo = user.displayName ?? 'Moi');
+    }
   }
 
   Future<void> _loadHistory() async {
@@ -2278,7 +2851,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
       final token = await user.getIdToken(true);
       final response = await http.post(Uri.parse('$workerUrl/api/chat'),
         headers: {'Content-Type':'application/json','Authorization':'Bearer $token'},
-        body: jsonEncode({'message':question,'mode':widget.mode,'style':widget.style,'course':widget.course,'assistantName':widget.assistantName,'context':widget.courseContext})).timeout(const Duration(seconds: 70));
+        body: jsonEncode({'message':question,'mode':widget.mode,'style':widget.style,'course':widget.course,'assistantName':widget.assistantName,'context':widget.courseContext,'language':widget.language,'conversationMode':widget.conversationMode})).timeout(const Duration(seconds: 70));
       Map<String, dynamic> data;
       try {
         final decoded = jsonDecode(response.body);
@@ -2325,7 +2898,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
       actions: const [],
     ),
     body: Column(children:[
-      Expanded(child: _messages.isEmpty ? Center(child: Text('Pose une question à ${widget.assistantName}. Le contenu de ta matière sera transmis si disponible.')) : ListView.builder(padding:const EdgeInsets.all(16), itemCount:_messages.length, itemBuilder:(context,index){ final m=_messages[index]; final mine=m['role']=='user'; return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft, child: Container(margin:const EdgeInsets.symmetric(vertical:6), padding:const EdgeInsets.all(12), constraints:const BoxConstraints(maxWidth:340), decoration:BoxDecoration(color:mine?const Color(0xFF124A68):panelBlue,borderRadius:BorderRadius.circular(14)), child:Text(m['text']??'')));})),
+      Expanded(child: _messages.isEmpty ? Center(child: Text('Pose une question à ${widget.assistantName}. Le contenu de ta matière sera transmis si disponible.')) : ListView.builder(padding:const EdgeInsets.all(16), itemCount:_messages.length, itemBuilder:(context,index){ final m=_messages[index]; final mine=m['role']=='user'; return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft, child: Container(margin:const EdgeInsets.symmetric(vertical:6), padding:const EdgeInsets.all(12), constraints:const BoxConstraints(maxWidth:340), decoration:BoxDecoration(color:mine?const Color(0xFF124A68):panelBlue,borderRadius:BorderRadius.circular(14)), child: mine ? Row(mainAxisSize:MainAxisSize.min, crossAxisAlignment:CrossAxisAlignment.start, children:[CircleAvatar(radius:13,backgroundImage:_userPhotoUrl == null ? null : NetworkImage(_userPhotoUrl!),child:_userPhotoUrl == null ? const Icon(Icons.person,size:15) : null),const SizedBox(width:8),Flexible(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_userPseudo,style:const TextStyle(fontSize:10,fontWeight:FontWeight.bold,color:Colors.white70)),const SizedBox(height:3),Text(m['text']??'')]))]) : Text(m['text']??'')));})),
       if (_error != null) Padding(padding:const EdgeInsets.symmetric(horizontal:12), child:Text(_error!,style:const TextStyle(color:Colors.redAccent))),
       if (_sending) const LinearProgressIndicator(),
       SafeArea(top:false, child:Padding(padding:const EdgeInsets.all(12), child:Row(children:[Expanded(child:TextField(controller:_controller,minLines:1,maxLines:4,enabled:!_sending,onSubmitted:(_)=>_send(),decoration:const InputDecoration(hintText:'Écris ta question…',border:OutlineInputBorder()))),const SizedBox(width:8),IconButton.filled(onPressed:_sending?null:_send,icon:const Icon(Icons.send))]))),

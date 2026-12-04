@@ -1,5 +1,4 @@
 import { initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { defineSecret, defineString } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
@@ -16,7 +15,7 @@ function requireUser(request: { auth?: { uid: string } }) {
 
 function requireFounder(uid: string) {
   if (!founderUid.value() || uid !== founderUid.value()) {
-    throw new HttpsError('permission-denied', 'Action réservée à la fondatrice.');
+    throw new HttpsError('permission-denied', 'Action réservée au fondateur.');
   }
 }
 
@@ -59,57 +58,44 @@ export const generateStudyContent = onCall(
   },
 );
 
-export const requestAdminRole = onCall(async (request) => {
-  const uid = requireUser(request);
-  const note = String(request.data?.note ?? '').slice(0, 1000);
-  await db.collection('adminCandidates').doc(uid).set({
-    uid, note, status: 'pending', requestedAt: FieldValue.serverTimestamp(),
-  }, { merge: true });
-  return { status: 'pending' };
-});
-
-export const approveAdminRole = onCall(async (request) => {
+export const founderUpdateCompanionIdentity = onCall(async (request) => {
   const uid = requireUser(request);
   requireFounder(uid);
   const targetUid = String(request.data?.targetUid ?? '').trim();
-  if (!targetUid || targetUid === uid) throw new HttpsError('invalid-argument', 'Candidat invalide.');
-  const candidate = db.collection('adminCandidates').doc(targetUid);
-  const snapshot = await candidate.get();
-  if (!snapshot.exists || snapshot.data()?.status !== 'pending') {
-    throw new HttpsError('failed-precondition', 'Aucune candidature en attente pour ce compte.');
+  const mascotName = String(request.data?.mascotName ?? '').trim().toUpperCase();
+  const guardian = String(request.data?.guardian ?? '').trim();
+  const allowedNames = ['NEXAR', 'KAIROS', 'VYRAK', 'KIKO', 'MOKI', 'NYXO', 'KAYN', 'NOVA', 'LYNX'];
+  const allowedGuardians = ['Phénix', 'Dragon', 'Griffon'];
+  if (!targetUid || !allowedNames.includes(mascotName) || !allowedGuardians.includes(guardian)) {
+    throw new HttpsError('invalid-argument', 'Identité de mascotte ou Gardien invalide.');
   }
-  await getAuth().setCustomUserClaims(targetUid, { ...(await getAuth().getUser(targetUid)).customClaims, studymindAdmin: true });
-  await candidate.set({ status: 'approved', approvedAt: FieldValue.serverTimestamp(), approvedBy: uid }, { merge: true });
-  await db.collection('adminAudit').add({ action: 'approve_admin', targetUid, actorUid: uid, at: FieldValue.serverTimestamp() });
-  return { status: 'approved' };
-});
-
-export const revokeAdminRole = onCall(async (request) => {
-  const uid = requireUser(request);
-  requireFounder(uid);
-  const targetUid = String(request.data?.targetUid ?? '').trim();
-  if (!targetUid || targetUid === uid) throw new HttpsError('invalid-argument', 'Cible invalide.');
-  const user = await getAuth().getUser(targetUid);
-  const claims = { ...(user.customClaims ?? {}) };
-  delete claims.studymindAdmin;
-  await getAuth().setCustomUserClaims(targetUid, claims);
-  await db.collection('adminCandidates').doc(targetUid).set({ status: 'revoked', revokedAt: FieldValue.serverTimestamp(), revokedBy: uid }, { merge: true });
-  await db.collection('adminAudit').add({ action: 'revoke_admin', targetUid, actorUid: uid, at: FieldValue.serverTimestamp() });
-  return { status: 'revoked' };
-});
-
-
-// Founder-only exception: direct appointment without candidate training/exam.
-export const founderDirectAppointAdmin = onCall(async (request) => {
-  const uid = requireUser(request);
-  requireFounder(uid);
-  const targetUid = String(request.data?.targetUid ?? '').trim();
-  if (!targetUid || targetUid === uid) throw new HttpsError('invalid-argument', 'Compte cible invalide.');
-  const target = await getAuth().getUser(targetUid);
-  await getAuth().setCustomUserClaims(targetUid, { ...(target.customClaims ?? {}), studymindAdmin: true });
-  await db.collection('adminCandidates').doc(targetUid).set({
-    uid: targetUid, status: 'approved_directly_by_founder', approvedAt: FieldValue.serverTimestamp(), approvedBy: uid,
+  await db.collection('users').doc(targetUid).collection('systemIdentity').doc('main').set({
+    mascotName, guardian, updatedAt: FieldValue.serverTimestamp(), updatedBy: uid,
   }, { merge: true });
-  await db.collection('adminAudit').add({ action: 'founder_direct_appoint_admin', targetUid, actorUid: uid, at: FieldValue.serverTimestamp() });
-  return { status: 'approved_directly_by_founder' };
+  await db.collection('adminAudit').add({
+    action: 'update_companion_identity', targetUid, actorUid: uid,
+    mascotName, guardian, at: FieldValue.serverTimestamp(),
+  });
+  return { status: 'updated' };
+});
+
+ 
+export const assignCompanionIdentity = onCall(async (request) => {
+  const uid = requireUser(request);
+  const mascotName = String(request.data?.mascotName ?? '').trim().toUpperCase();
+  const allowedNames = ['NEXAR', 'KAIROS', 'VYRAK', 'KIKO', 'MOKI', 'NYXO', 'KAYN', 'NOVA', 'LYNX'];
+  if (!allowedNames.includes(mascotName)) {
+    throw new HttpsError('invalid-argument', 'Nom de mascotte invalide.');
+  }
+  const ref = db.collection('users').doc(uid).collection('systemIdentity').doc('main');
+  const guardians = ['Phénix', 'Dragon', 'Griffon'];
+  const guardian = guardians[Math.floor(Math.random() * guardians.length)];
+  await db.runTransaction(async (transaction) => {
+    const existing = await transaction.get(ref);
+    if (existing.exists) throw new HttpsError('already-exists', 'Ton Gardien et le nom de ta mascotte sont déjà attribués.');
+    transaction.create(ref, {
+      mascotName, guardian, assignedAt: FieldValue.serverTimestamp(), schemaVersion: 1,
+    });
+  });
+  return { mascotName, guardian };
 });
