@@ -24,6 +24,21 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
+    // État minimal du guide : l'utilisateur peut uniquement confirmer
+    // qu'il a terminé le guide, sans modifier le document principal du profil.
+    match /users/{userId}/appState/{stateId} {
+      allow read: if signedIn() && request.auth.uid == userId
+        && stateId == 'guide';
+      allow create, update: if signedIn()
+        && request.auth.uid == userId
+        && stateId == 'guide'
+        && request.resource.data.keys().hasOnly(['guideCompleted', 'guideCompletedAt'])
+        && request.resource.data.keys().hasAll(['guideCompleted', 'guideCompletedAt'])
+        && request.resource.data.guideCompleted == true
+        && request.resource.data.guideCompletedAt == request.time;
+      allow delete: if false;
+    }
+
     match /adminAudit/{entryId} {
       allow read: if isFounder();
       allow write: if false;
