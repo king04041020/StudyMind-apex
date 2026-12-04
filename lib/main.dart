@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'file_bytes_stub.dart' if (dart.library.io) 'file_bytes_io.dart';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
@@ -13,7 +14,6 @@ import 'firebase_web_options.dart';
 import 'firebase_web_config_missing_app.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:http/http.dart' as http;
@@ -2536,14 +2536,31 @@ class _CompanionSetupPageState extends State<CompanionSetupPage> {
     setState(() { _spinning = true; _error = null; });
     await Future.delayed(const Duration(milliseconds: 2600));
     try {
-      final callable = FirebaseFunctions.instance.httpsCallable('assignCompanionIdentity');
-      final result = await callable.call({'mascotName': _mascotName});
-      final guardian = (result.data as Map)['guardian']?.toString() ?? 'Gardien';
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ton Gardien est le $guardian.')));
-    } on FirebaseFunctionsException catch (error) {
-      if (mounted) setState(() { _error = error.message ?? 'Attribution impossible. Réessaie.'; });
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw Exception('Reconnecte-toi à ton compte.');
+      final identityRef = FirebaseFirestore.instance
+          .collection('users').doc(user.uid)
+          .collection('systemIdentity').doc('main');
+      final guardian = guardians[math.Random.secure().nextInt(guardians.length)];
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final existing = await transaction.get(identityRef);
+        if (existing.exists) {
+          throw Exception('Ton identité KAVELYNT est déjà attribuée. Reconnecte-toi pour la charger.');
+        }
+        transaction.set(identityRef, {
+          'mascotName': _mascotName,
+          'guardian': guardian,
+          'assignedAt': FieldValue.serverTimestamp(),
+          'schemaVersion': 1,
+        });
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Ton Gardien est le $guardian.')),
+      );
     } catch (error) {
-      if (mounted) setState(() { _error = 'Enregistrement impossible. Vérifie ta connexion. ($error)'; });
+      if (mounted) setState(() {
+        _error = 'Attribution impossible : $error';
+      });
     } finally {
       if (mounted) setState(() => _spinning = false);
     }
