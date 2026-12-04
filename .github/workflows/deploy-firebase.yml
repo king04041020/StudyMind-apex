@@ -1,0 +1,50 @@
+name: Deploy Kavelynt Firebase backend
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
+
+      - name: Install and build Functions
+        run: |
+          npm ci --prefix functions
+          npm run build --prefix functions
+
+      - name: Configure Firebase parameters and Gemini secret
+        env:
+          FOUNDER_UID: ${{ secrets.STUDYMIND_FOUNDER_UID }}
+          GEMINI_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          test -n "$FOUNDER_UID"
+          test -n "$GEMINI_KEY"
+          printf 'STUDYMIND_FOUNDER_UID=%s\n' "$FOUNDER_UID" > functions/.env.studymind-4f791
+          umask 077
+          printf '%s' "$GEMINI_KEY" > "$RUNNER_TEMP/gemini_api_key"
+          firebase functions:secrets:set GEMINI_API_KEY --data-file "$RUNNER_TEMP/gemini_api_key" --project studymind-4f791 --non-interactive
+          rm -f "$RUNNER_TEMP/gemini_api_key"
+
+      - name: Deploy Firebase Functions and Firestore rules
+        run: firebase deploy --only functions,firestore:rules --project studymind-4f791 --non-interactive
