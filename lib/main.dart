@@ -2635,16 +2635,21 @@ class WelcomeGuideGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return child;
-    final profile = FirebaseFirestore.instance.collection('users').doc(user.uid);
+    final guideState = FirebaseFirestore.instance
+        .collection('users').doc(user.uid)
+        .collection('appState').doc('guide');
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: profile.snapshots(),
+      stream: guideState.snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(body: Center(child: CircularProgressIndicator(color: systemBlue)));
         }
         if (snapshot.data?.data()?['guideCompleted'] == true) return child;
         return WelcomeGuidePage(onFinish: () async {
-          await profile.set({'guideCompleted': true, 'guideCompletedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+          await guideState.set({
+            'guideCompleted': true,
+            'guideCompletedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
         });
       },
     );
