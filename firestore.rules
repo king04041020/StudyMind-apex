@@ -42,11 +42,12 @@ service cloud.firestore {
         allow read: if owns(userId) && profileId == 'main';
         allow create, update: if owns(userId)
           && profileId == 'main'
-          && request.resource.data.keys().hasOnly(['pseudo', 'gender', 'photoUrl', 'photoPath', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['pseudo', 'gender', 'photoUrl', 'photoPath', 'photoData', 'updatedAt'])
           && (!('pseudo' in request.resource.data) || request.resource.data.pseudo is string)
           && (!('gender' in request.resource.data) || request.resource.data.gender in ['Je préfère ne pas répondre', 'Femme', 'Homme', 'Autre'])
           && (!('photoUrl' in request.resource.data) || request.resource.data.photoUrl is string)
           && (!('photoPath' in request.resource.data) || request.resource.data.photoPath is string)
+          && (!('photoData' in request.resource.data) || (request.resource.data.photoData is string && request.resource.data.photoData.size() <= 550000))
           && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt == request.time);
         allow delete: if false;
       }
