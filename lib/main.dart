@@ -2141,13 +2141,14 @@ class ProfilePhotoEditor extends StatefulWidget {
 
 class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
   String? _photoUrl;
+  String? _photoPath;
   String _gender = 'Je préfère ne pas répondre';
   bool _busy = false;
 
   DocumentReference<Map<String, dynamic>>? get _profileRef {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return null;
-    return FirebaseFirestore.instance.collection('users').doc(uid);
+    return FirebaseFirestore.instance.collection('users').doc(uid).collection('profile').doc('main');
   }
 
   @override
@@ -2159,10 +2160,14 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
   Future<void> _loadProfile() async {
     try {
       final snapshot = await _profileRef?.get();
+      final user = FirebaseAuth.instance.currentUser;
+      final legacy = user == null ? null : await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      final data = snapshot?.data() ?? legacy?.data() ?? <String, dynamic>{};
       if (!mounted) return;
       setState(() {
-        _photoUrl = snapshot?.data()?['photoUrl']?.toString();
-        _gender = snapshot?.data()?['gender']?.toString() ?? _gender;
+        _photoUrl = data['photoUrl']?.toString();
+        _photoPath = data['photoPath']?.toString();
+        _gender = data['gender']?.toString() ?? _gender;
       });
     } catch (_) {}
   }
@@ -2176,12 +2181,18 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
       if (picked == null) return;
       setState(() => _busy = true);
       final bytes = await picked.readAsBytes();
-      if (bytes.length > 5 * 1024 * 1024) throw Exception('La photo doit faire moins de 5 Mo.');
-      final ref = FirebaseStorage.instance.ref().child('profilePhotos/${user.uid}/avatar');
+      if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) throw Exception('La photo doit faire moins de 5 Mo.');
+      final extension = (picked.mimeType?.split('/').last ?? 'jpeg').replaceAll('jpeg', 'jpg');
+      final storagePath = 'profilePhotos/${user.uid}/avatar_${DateTime.now().microsecondsSinceEpoch}.$extension';
+      final ref = FirebaseStorage.instance.ref().child(storagePath);
       await ref.putData(bytes, SettableMetadata(contentType: picked.mimeType ?? 'image/jpeg'));
       final url = await ref.getDownloadURL();
-      await _profileRef!.set({'photoUrl': url}, SetOptions(merge: true));
-      if (mounted) setState(() => _photoUrl = url);
+      await _profileRef!.set({'photoUrl': url, 'photoPath': storagePath, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      final previousPath = _photoPath;
+      if (previousPath != null && previousPath.isNotEmpty && previousPath != storagePath) {
+        try { await FirebaseStorage.instance.ref().child(previousPath).delete(); } catch (_) {}
+      }
+      if (mounted) setState(() { _photoUrl = url; _photoPath = storagePath; });
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Photo non enregistrée : $error')));
     } finally {
@@ -2194,9 +2205,10 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
     if (user == null || _busy) return;
     setState(() => _busy = true);
     try {
-      await FirebaseStorage.instance.ref().child('profilePhotos/${user.uid}/avatar').delete();
-      await _profileRef!.set({'photoUrl': FieldValue.delete()}, SetOptions(merge: true));
-      if (mounted) setState(() => _photoUrl = null);
+      final path = _photoPath ?? 'profilePhotos/${user.uid}/avatar';
+      try { await FirebaseStorage.instance.ref().child(path).delete(); } on FirebaseException catch (error) { if (error.code != 'object-not-found') rethrow; }
+      await _profileRef!.set({'photoUrl': FieldValue.delete(), 'photoPath': FieldValue.delete(), 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      if (mounted) setState(() { _photoUrl = null; _photoPath = null; });
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Suppression impossible : $error')));
     } finally {
@@ -2224,7 +2236,7 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
     }
     try {
       await user.updateDisplayName(value);
-      await _profileRef!.set({'pseudo': value}, SetOptions(merge: true));
+      await _profileRef!.set({'pseudo': value, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
       if (mounted) setState(() {});
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Modification impossible : $error')));
@@ -2232,9 +2244,13 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
   }
 
   Future<void> _saveGender(String value) async {
-    setState(() => _gender = value);
-    try { await _profileRef?.set({'gender': value}, SetOptions(merge: true)); }
-    catch (error) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Préférence non enregistrée : $error'))); }
+    if (_busy) return;
+    try {
+      await _profileRef?.set({'gender': value, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      if (mounted) setState(() => _gender = value);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Préférence non enregistrée : $error')));
+    }
   }
 
   @override
