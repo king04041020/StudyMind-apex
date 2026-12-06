@@ -42,6 +42,20 @@ const List<String> _uiTranslationCatalog = [
   "2. INVOQUE TON GARDIEN",
   "Adresse e-mail",
   "Système",
+  "Ton Gardien et le nom de ta mascotte sont enregistrés sur ton compte.",
+  "Ton Gardien t’accompagne",
+  "Termine tes exercices et tes quêtes pour gagner des PR et monter en rang.",
+  "Progresse avec les quêtes",
+  "Demande des explications, des fiches et des exercices adaptés à tes documents.",
+  "Travaille avec l’IA",
+  "Crée tes espaces de cours, puis ajoute les contenus à réviser.",
+  "Organise tes cours",
+  "Tes statistiques et préférences",
+  "PROFIL DU CHASSEUR",
+  "Missions adaptées à tes cours • renouvellement tous les 14 jours",
+  "JOURNAL DES QUÊTES",
+  "Tes espaces de connaissances",
+  "BIBLIOTHÈQUE",
   "Cours",
   "Quêtes",
   "Profil",
@@ -212,7 +226,7 @@ String _uiText(String value) {
   match = RegExp(r'^Générations cette semaine : (\d+) / 3$').firstMatch(value);
   if (match != null) return _replaceUiTemplate(value, 'Générations cette semaine : {count} / 3', {'count': match.group(1)!});
   match = RegExp(r'^(.+) : \+(\d+) PR$').firstMatch(value);
-  if (match != null) return _replaceUiTemplate(value, '{label} : +{points} PR', {'label': match.group(1)!, 'points': match.group(2)!});
+  if (match != null) return _replaceUiTemplate(value, '{label} : +{points} PR', {'label': _uiText(match.group(1)!), 'points': match.group(2)!});
   match = RegExp(r'^Mascotte : (.+)$').firstMatch(value);
   if (match != null) return _replaceUiTemplate(value, 'Mascotte : {mascot}', {'mascot': match.group(1)!});
   match = RegExp(r'^Mascotte modifiée : (.+)$').firstMatch(value);
@@ -707,7 +721,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
             : NavigationBar(
                 selectedIndex: _tab,
                 onDestinationSelected: _changeTab,
-                destinations: const [
+                destinations: [
                   NavigationDestination(
                     icon: Icon(Icons.grid_view_rounded),
                     label: _uiText('Système'),
@@ -803,7 +817,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
     } catch (error) {
       debugPrint('Kavelynt UI translation failed: $error');
       if (mounted && _language == language) {
-        _messengerKey.currentState?.showSnackBar(SnackBar(content: Text('Traduction de l’interface impossible pour le moment : $error')));
+        _messengerKey.currentState?.showSnackBar(SnackBar(content: KText('Traduction de l’interface impossible pour le moment : $error')));
       }
     }
   }
