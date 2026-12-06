@@ -208,7 +208,7 @@ class KText extends StatelessWidget {
   final TextScaler? textScaler;
 
   @override
-  Widget build(BuildContext context) => KText(
+  Widget build(BuildContext context) => Text(
     _uiText(data),
     style: style,
     strutStyle: strutStyle,
