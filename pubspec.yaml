@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   shared_preferences: ^2.5.3
   file_picker: ^8.1.7
   syncfusion_flutter_pdf: ^28.2.12
