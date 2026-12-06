@@ -462,6 +462,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
             _completedQuestIds = cloudData['completedQuestIds'] is List ? (cloudData['completedQuestIds'] as List).map((e)=>e.toString()).toSet() : _completedQuestIds;
             _questCycle = cloudData['questCycle']?.toString() ?? _questCycle;
           });
+          if (_language != 'Français') await _loadUiTranslations(_language);
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString('courses', jsonEncode(_courses.map((c) => c.toJson()).toList()));
           await ref.set(_cloudState(), SetOptions(merge: true));
