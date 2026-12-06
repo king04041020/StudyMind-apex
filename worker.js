@@ -68,7 +68,7 @@ export default {
     if (url.pathname === "/health" && request.method === "GET") {
       return respond({ status: "ok", service: "Kavelynt AI" });
     }
-    if (!["/api/chat", "/api/generate"].includes(url.pathname) || request.method !== "POST") {
+    if (!["/api/chat", "/api/generate", "/api/translate-ui"].includes(url.pathname) || request.method !== "POST") {
       return respond({ error: "Route introuvable" }, 404);
     }
     try {
@@ -104,6 +104,37 @@ export default {
         } catch (limitError) {
           console.warn("Kavelynt limiter indisponible; requête autorisée", limitError);
         }
+      }
+
+      if (url.pathname === "/api/translate-ui") {
+        const language = String(body.language || "").slice(0, 40);
+        const strings = Array.isArray(body.strings)
+          ? body.strings.slice(0, 160).map(value => String(value).slice(0, 400))
+          : [];
+        if (!language || strings.length === 0 || strings.length > 160) {
+          return respond({ error: "Langue ou catalogue de traduction invalide." }, 400);
+        }
+        const prompt = "Traduis chacun des textes suivants du français vers " + language + ". Retourne uniquement un objet JSON valide de forme {\\"translations\\":[\\"...\\"]}. Le tableau doit contenir exactement " + strings.length + " éléments, dans le même ordre que la liste source. Ne fusionne aucun élément, n'en oublie aucun et n'ajoute aucun commentaire. Conserve exactement les variables, nombres, signes, retours à la ligne, noms KAVELYNT, KING, QUEEN et le sigle PR. Utilise une formulation naturelle adaptée à l'interface d'une application éducative. Textes source : " + JSON.stringify(strings);
+        const translated = await callGemini({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.1, maxOutputTokens: 8192 }
+        }, geminiApiKey);
+        if (!translated.ok) {
+          return respond({ error: "Traduction de l’interface momentanément indisponible.", code: "UI_TRANSLATION_UNAVAILABLE" }, 503);
+        }
+        const rawTranslation = translated.data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("\\n").trim() || "";
+        const cleanedTranslation = rawTranslation.replace(/\\x60{3}(?:json)?/gi, "").trim();
+        const firstBrace = cleanedTranslation.indexOf("{");
+        const lastBrace = cleanedTranslation.lastIndexOf("}");
+        let parsedTranslation = null;
+        if (firstBrace >= 0 && lastBrace > firstBrace) {
+          try { parsedTranslation = JSON.parse(cleanedTranslation.slice(firstBrace, lastBrace + 1)); } catch (_) {}
+        }
+        const translations = parsedTranslation?.translations;
+        if (!Array.isArray(translations) || translations.length !== strings.length || translations.some(value => typeof value !== "string" || !value.trim())) {
+          return respond({ error: "Le modèle a renvoyé un catalogue de traduction incomplet.", code: "UI_TRANSLATION_INVALID" }, 502);
+        }
+        return respond({ translations, language, model: translated.model });
       }
 
       if (url.pathname === "/api/generate") {
