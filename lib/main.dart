@@ -888,7 +888,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
             actions: [
               TextButton(onPressed: () async {
                 try {
-                  await FileSaver.instance.saveFile(name: 'Kavelynt-$safeName', bytes: bytes, ext: 'pdf', mimeType: MimeType.pdf);
+                  await FileSaver.instance.saveAs(name: 'Kavelynt-$safeName', bytes: bytes, ext: 'pdf', mimeType: MimeType.pdf);
                   if (ctx.mounted) Navigator.pop(ctx);
                   _messengerKey.currentState?.showSnackBar(const SnackBar(content: Text('PDF enregistré.')));
                 } catch (error) {
