@@ -16,7 +16,6 @@ import 'firebase_web_options.dart';
 import 'firebase_web_config_missing_app.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -2491,7 +2490,8 @@ class ProfilePhotoEditor extends StatefulWidget {
 
 class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
   String? _photoUrl;
-  String? _photoPath;
+  String? _photoData;
+  ImageProvider? get _profileImage => _photoData != null ? MemoryImage(base64Decode(_photoData!)) : (_photoUrl == null ? null : NetworkImage(_photoUrl!));
   String _gender = 'Je préfère ne pas répondre';
   bool _busy = false;
 
@@ -2516,7 +2516,7 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
       if (!mounted) return;
       setState(() {
         _photoUrl = data['photoUrl']?.toString();
-        _photoPath = data['photoPath']?.toString();
+        _photoData = data['photoData']?.toString();
         _gender = data['gender']?.toString() ?? _gender;
       });
     } catch (_) {}
@@ -2527,22 +2527,20 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
     try {
-      final picked = await ImagePicker().pickImage(source: source, imageQuality: 82, maxWidth: 1200);
+      final picked = await ImagePicker().pickImage(source: source, imageQuality: 60, maxWidth: 512, maxHeight: 512);
       if (picked == null) return;
       setState(() => _busy = true);
       final bytes = await picked.readAsBytes();
-      if (bytes.isEmpty || bytes.length >= 5 * 1024 * 1024) throw Exception('La photo doit faire moins de 5 Mo.');
-      final extension = (picked.mimeType?.split('/').last ?? 'jpeg').replaceAll('jpeg', 'jpg');
-      final storagePath = 'profilePhotos/${user.uid}/avatar_${DateTime.now().microsecondsSinceEpoch}.$extension';
-      final ref = FirebaseStorage.instance.ref().child(storagePath);
-      await ref.putData(bytes, SettableMetadata(contentType: picked.mimeType ?? 'image/jpeg'));
-      final url = await ref.getDownloadURL();
-      await _profileRef!.set({'photoUrl': url, 'photoPath': storagePath, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
-      final previousPath = _photoPath;
-      if (previousPath != null && previousPath.isNotEmpty && previousPath != storagePath) {
-        try { await FirebaseStorage.instance.ref().child(previousPath).delete(); } catch (_) {}
-      }
-      if (mounted) setState(() { _photoUrl = url; _photoPath = storagePath; });
+      if (bytes.isEmpty || bytes.length > 400 * 1024) throw Exception('La photo compressée doit faire moins de 400 Ko.');
+      // Firebase Storage requires Blaze; keep compressed profile photos in Firestore for Spark users.
+      final photoData = base64Encode(bytes);
+      await _profileRef!.set({
+        'photoData': photoData,
+        'photoUrl': FieldValue.delete(),
+        'photoPath': FieldValue.delete(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      if (mounted) setState(() { _photoUrl = null; _photoData = photoData; });
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: KText('Photo non enregistrée : $error')));
     } finally {
@@ -2555,10 +2553,8 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
     if (user == null || _busy) return;
     setState(() => _busy = true);
     try {
-      final path = _photoPath ?? 'profilePhotos/${user.uid}/avatar';
-      try { await FirebaseStorage.instance.ref().child(path).delete(); } on FirebaseException catch (error) { if (error.code != 'object-not-found') rethrow; }
-      await _profileRef!.set({'photoUrl': FieldValue.delete(), 'photoPath': FieldValue.delete(), 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
-      if (mounted) setState(() { _photoUrl = null; _photoPath = null; });
+      await _profileRef!.set({'photoData': FieldValue.delete(), 'photoUrl': FieldValue.delete(), 'photoPath': FieldValue.delete(), 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      if (mounted) setState(() { _photoUrl = null; _photoData = null; });
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: KText('Suppression impossible : $error')));
     } finally {
@@ -2609,8 +2605,8 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
     return _panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         CircleAvatar(radius: 34, backgroundColor: panelBlue,
-          backgroundImage: _photoUrl == null ? null : NetworkImage(_photoUrl!),
-          child: _photoUrl == null ? const Icon(Icons.person, color: systemBlue, size: 38) : null),
+          backgroundImage: _profileImage,
+          child: _profileImage == null ? const Icon(Icons.person, color: systemBlue, size: 38) : null),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           KText(user?.displayName ?? 'Ton pseudo', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
@@ -3357,6 +3353,8 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
   String? _error;
   String _userPseudo = 'Moi';
   String? _userPhotoUrl;
+  String? _userPhotoData;
+  ImageProvider? get _userImage => _userPhotoData != null ? MemoryImage(base64Decode(_userPhotoData!)) : (_userPhotoUrl == null ? null : NetworkImage(_userPhotoUrl!));
 
   CollectionReference<Map<String, dynamic>>? get _chatMessages {
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -3381,6 +3379,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
       setState(() {
         _userPseudo = user.displayName ?? profile.data()?['pseudo']?.toString() ?? snapshot.data()?['pseudo']?.toString() ?? 'Moi';
         _userPhotoUrl = profile.data()?['photoUrl']?.toString() ?? snapshot.data()?['photoUrl']?.toString();
+        _userPhotoData = profile.data()?['photoData']?.toString();
       });
     } catch (_) {
       if (mounted) setState(() => _userPseudo = user.displayName ?? 'Moi');
@@ -3526,7 +3525,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
     ),
     body: Column(children:[
       if (_loadingHistory) const LinearProgressIndicator(),
-      Expanded(child: _messages.isEmpty ? Center(child: KText('Pose une question à ${widget.assistantName}. Le contenu de ta matière sera transmis si disponible.')) : ListView.builder(padding:const EdgeInsets.all(16), itemCount:_messages.length, itemBuilder:(context,index){ final m=_messages[index]; final mine=m['role']=='user'; return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft, child: Container(margin:const EdgeInsets.symmetric(vertical:6), padding:const EdgeInsets.all(12), constraints:const BoxConstraints(maxWidth:340), decoration:BoxDecoration(color:mine?const Color(0xFF124A68):panelBlue,borderRadius:BorderRadius.circular(14)), child: mine ? Row(mainAxisSize:MainAxisSize.min, crossAxisAlignment:CrossAxisAlignment.start, children:[CircleAvatar(radius:13,backgroundImage:_userPhotoUrl == null ? null : NetworkImage(_userPhotoUrl!),child:_userPhotoUrl == null ? const Icon(Icons.person,size:15) : null),const SizedBox(width:8),Flexible(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[KText(_userPseudo,style:const TextStyle(fontSize:10,fontWeight:FontWeight.bold,color:Colors.white70)),const SizedBox(height:3),KText(m['text']??'')]))]) : KText(m['text']??'')));})),
+      Expanded(child: _messages.isEmpty ? Center(child: KText('Pose une question à ${widget.assistantName}. Le contenu de ta matière sera transmis si disponible.')) : ListView.builder(padding:const EdgeInsets.all(16), itemCount:_messages.length, itemBuilder:(context,index){ final m=_messages[index]; final mine=m['role']=='user'; return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft, child: Container(margin:const EdgeInsets.symmetric(vertical:6), padding:const EdgeInsets.all(12), constraints:const BoxConstraints(maxWidth:340), decoration:BoxDecoration(color:mine?const Color(0xFF124A68):panelBlue,borderRadius:BorderRadius.circular(14)), child: mine ? Row(mainAxisSize:MainAxisSize.min, crossAxisAlignment:CrossAxisAlignment.start, children:[CircleAvatar(radius:13,backgroundImage:_userImage,child:_userImage == null ? const Icon(Icons.person,size:15) : null),const SizedBox(width:8),Flexible(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[KText(_userPseudo,style:const TextStyle(fontSize:10,fontWeight:FontWeight.bold,color:Colors.white70)),const SizedBox(height:3),KText(m['text']??'')]))]) : KText(m['text']??'')));})),
       if (_error != null) Padding(padding:const EdgeInsets.symmetric(horizontal:12), child:KText(_error!,style:const TextStyle(color:Colors.redAccent))),
       if (_sending) const LinearProgressIndicator(),
       SafeArea(top:false, child:Padding(padding:const EdgeInsets.all(12), child:Row(children:[Expanded(child:TextField(controller:_controller,minLines:1,maxLines:4,enabled:!_sending,onSubmitted:(_)=>_send(),decoration:InputDecoration(hintText: _uiText('Écris ta question…'),border:OutlineInputBorder()))),const SizedBox(width:8),IconButton.filled(onPressed:_sending?null:_send,icon:const Icon(Icons.send))]))),
