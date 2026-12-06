@@ -1483,7 +1483,7 @@ class _ProgressTreeIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final value = progress.clamp(0.0, 1.0);
+    final value = progress.clamp(0.0, 1.0).toDouble();
     final percent = (value * 100).round();
     return SizedBox(width: 48, height: 48, child: Stack(alignment: Alignment.center, children: [
       SizedBox.expand(child: CircularProgressIndicator(value: value, strokeWidth: 3, backgroundColor: Colors.white12, valueColor: const AlwaysStoppedAnimation<Color>(systemBlue))),
