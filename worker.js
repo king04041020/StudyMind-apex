@@ -111,6 +111,16 @@ export default {
         const language = String(body.language || "Français").slice(0, 40);
         const course = String(body.course || "Matière non précisée").slice(0, 120);
         const difficulty = String(body.difficulty || "Moyen").slice(0, 30);
+        const questionCount = Math.max(1, Math.min(30, Number(body.questionCount) || 10));
+        const courseNames = Array.isArray(body.courseNames) ? body.courseNames.map(value => String(value).trim()).filter(Boolean).slice(0, 30) : [];
+        const allowedCourseNames = courseNames.length ? courseNames : [course];
+        const fallbackQuests = () => Array.from({ length: 6 }, (_, index) => {
+          const courseName = allowedCourseNames[index % allowedCourseNames.length];
+          const main = index < 3;
+          const titles = ["Comprendre la leçon", "Retenir l’essentiel", "Appliquer le cours", "Mots-clés", "Mini-résumé", "Question de révision"];
+          const descriptions = ["Explique les notions principales de cette matière avec tes propres mots.", "Présente les définitions et les idées importantes de ce cours.", "Donne un exemple concret fondé sur le contenu étudié.", "Retrouve et définis cinq mots-clés présents dans ce cours.", "Résume cette leçon en cinq phrases.", "Écris puis réponds à une question importante sur cette leçon."];
+          return { id: "fallback-" + (index + 1), title: titles[index], description: descriptions[index], course: courseName, reward: main ? 5 : 3, type: main ? "Principale" : "Secondaire" };
+        });
         const source = String(body.text || "").trim().slice(0, 24000);
         const answer = String(body.answer || "").trim().slice(0, 6000);
         const imageBase64 = String(body.imageBase64 || "");
@@ -128,9 +138,9 @@ export default {
         if (task === "extract_course") {
           prompt = "Lis fidèlement cette photo de cours. Transcris le texte lisible en conservant titres, définitions, exemples, formules et listes. N'invente pas les parties floues. Commence par TITRE: suivi d'un titre court, puis le cours transcrit. Indique [passage illisible] si nécessaire. Réponds en français.";
         } else if (task === "worksheet") {
-          prompt = "Crée une feuille imprimable de 10 exercices progressifs strictement fondés sur le cours. Numérote les exercices, varie les questions, laisse de la place pour les réponses et n'ajoute aucune notion non étudiée. Termine par une section CORRIGÉ séparée avec réponses et brèves explications. Pas de texte de conversation.";
+          prompt = "Crée exactement " + questionCount + " exercices de difficulté " + difficulty + ", strictement fondés sur le cours. Numérote chaque question, varie les formats, laisse de la place pour les réponses et n’ajoute aucune notion non étudiée. Termine par une section CORRIGÉ séparée avec les réponses et de brèves explications. Pas de texte de conversation.";
         } else if (task === "quests") {
-          prompt = 'Génère 6 quêtes pédagogiques personnalisées, 3 principales et 3 secondaires, réparties entre les matières du contenu. Réponds uniquement en JSON valide : {"quests":[{"id":"id-stable","title":"...","description":"...","course":"...","type":"Principale ou Secondaire","reward":5}]}. Les quêtes doivent être concrètes, variées et réalisables par un élève. Récompenses entières de 3 à 10 PR.';
+          prompt = "Génère exactement 6 quêtes pédagogiques : 3 principales et 3 secondaires. Chaque quête doit porter sur une matière précise parmi cette liste autorisée : " + JSON.stringify(allowedCourseNames) + ". Le champ course doit reprendre exactement le nom d’une matière de cette liste. Utilise uniquement le passage MATIÈRE EXACTE correspondant et ne mélange jamais deux matières dans une même quête. Chaque consigne doit vérifier une notion réellement présente dans le contenu de la matière indiquée. Réponds uniquement en JSON valide : {\"quests\":[{\"id\":\"id-stable\",\"title\":\"...\",\"description\":\"...\",\"course\":\"nom exact de la matière\",\"type\":\"Principale ou Secondaire\",\"reward\":5}]}. Les quêtes doivent être concrètes, variées et réalisables par un élève.";
         } else if (task === "secret_quest") {
           prompt = "Crée une quête secrète originale, stimulante et faisable, strictement liée à la leçon fournie. Réponds uniquement en JSON valide avec les clés title, description, question, reward. La question doit demander une démonstration ou une explication précise fondée sur le cours. reward doit être 2. Ne donne jamais la solution.";
         } else if (task === "quest_validation") {
@@ -203,14 +213,7 @@ export default {
               "", "CORRECTION : les réponses doivent reprendre les définitions, explications et exemples du texte de référence."
             ].join("\\n");
           } else if (task === "quests") {
-            fallbackContent = JSON.stringify({ quests: [
-              {id:"fallback-main-1",title:"Comprendre la leçon",description:"Explique les notions principales de ce cours avec tes propres mots.",course,reward:5,type:"Principale"},
-              {id:"fallback-main-2",title:"Retenir l’essentiel",description:"Présente les définitions et les idées importantes du cours.",course,reward:5,type:"Principale"},
-              {id:"fallback-main-3",title:"Appliquer le cours",description:"Donne un exemple concret fondé sur le contenu étudié.",course,reward:5,type:"Principale"},
-              {id:"fallback-side-1",title:"Mots-clés",description:"Retrouve et définis cinq mots-clés du cours.",course,reward:3,type:"Secondaire"},
-              {id:"fallback-side-2",title:"Mini-résumé",description:"Résume le cours en cinq phrases.",course,reward:3,type:"Secondaire"},
-              {id:"fallback-side-3",title:"Question de révision",description:"Écris puis réponds à une question importante sur la leçon.",course,reward:3,type:"Secondaire"}
-            ]});
+            fallbackContent = JSON.stringify({ quests: fallbackQuests() });
           } else if (task === "secret_quest") {
             fallbackContent = JSON.stringify({title:"Défi secret : transmettre la leçon",description:"Explique une notion essentielle sans recopier le cours.",question:"Choisis une notion importante du cours, définis-la et illustre-la avec un exemple tiré de la leçon.",reward:2});
           } else if (task === "correction" || task === "quest_validation") {
@@ -256,9 +259,10 @@ export default {
             const valid = list.filter(q =>
               q && typeof q.title === "string" && q.title.trim() &&
               typeof q.description === "string" && q.description.trim() &&
-              ["Principale", "Secondaire"].includes(q.type)
-            ).slice(0, 12);
-            if (valid.length >= 2) {
+              ["Principale", "Secondaire"].includes(q.type) &&
+              allowedCourseNames.includes(String(q.course || "").trim())
+            ).slice(0, 6);
+            if (valid.length === 6) {
               content = JSON.stringify({ quests: valid.map((q, index) => ({
                 id: String(q.id || `quest-${index + 1}`).slice(0, 80),
                 title: q.title.slice(0, 120),
@@ -269,14 +273,7 @@ export default {
               })) });
             } else {
               console.warn("Invalid Gemini quest JSON; using safe course-based fallback");
-              content = JSON.stringify({ quests: [
-                {id:"fallback-main-1",title:"Comprendre la leçon",description:"Explique les notions principales de ce cours avec tes propres mots.",course,reward:5,type:"Principale"},
-                {id:"fallback-main-2",title:"Retenir l’essentiel",description:"Présente les définitions et les idées importantes du cours.",course,reward:5,type:"Principale"},
-                {id:"fallback-main-3",title:"Appliquer le cours",description:"Donne un exemple concret fondé sur le contenu étudié.",course,reward:5,type:"Principale"},
-                {id:"fallback-side-1",title:"Mots-clés",description:"Retrouve et définis cinq mots-clés du cours.",course,reward:3,type:"Secondaire"},
-                {id:"fallback-side-2",title:"Mini-résumé",description:"Résume le cours en cinq phrases.",course,reward:3,type:"Secondaire"},
-                {id:"fallback-side-3",title:"Question de révision",description:"Écris puis réponds à une question importante sur la leçon.",course,reward:3,type:"Secondaire"}
-              ]});
+              content = JSON.stringify({ quests: fallbackQuests() });
             }
           } else {
             const valid = parsed && typeof parsed.title === "string" &&
