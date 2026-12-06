@@ -2947,8 +2947,8 @@ class _FirebaseLoginPageState extends State<FirebaseLoginPage> {
         final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(email: email, password: _password.text);
         await credential.user?.updateDisplayName(pseudo);
         if (credential.user != null) {
-          await FirebaseFirestore.instance.collection('users').doc(credential.user!.uid).set({
-            'pseudo': pseudo, 'gender': _gender, 'createdAt': FieldValue.serverTimestamp(),
+          await FirebaseFirestore.instance.collection('users').doc(credential.user!.uid).collection('profile').doc('main').set({
+            'pseudo': pseudo, 'gender': _gender, 'updatedAt': FieldValue.serverTimestamp(),
           });
         }
       } else {
@@ -3075,8 +3075,14 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
           'role': doc.data()['role']?.toString() ?? 'assistant',
           'text': doc.data()['text']?.toString() ?? '',
         }).toList();
-        setState(() { _messages..clear()..addAll(cloudMessages); });
-        await _writeLocalHistory(cloudMessages);
+        final merged = <Map<String, String>>[];
+        final seen = <String>{};
+        for (final item in [..._messages, ...cloudMessages]) {
+          final key = '${item['role']}::${item['text']}';
+          if (seen.add(key)) merged.add(item);
+        }
+        setState(() { _messages..clear()..addAll(merged); });
+        await _writeLocalHistory(merged);
       }
     } catch (error) {
       debugPrint('Kavelynt chat history load failed: $error');
