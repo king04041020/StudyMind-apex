@@ -3026,10 +3026,11 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
     if (user == null) return;
     try {
       final snapshot = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      final profile = await FirebaseFirestore.instance.collection('users').doc(user.uid).collection('profile').doc('main').get();
       if (!mounted) return;
       setState(() {
-        _userPseudo = user.displayName ?? snapshot.data()?['pseudo']?.toString() ?? 'Moi';
-        _userPhotoUrl = snapshot.data()?['photoUrl']?.toString();
+        _userPseudo = user.displayName ?? profile.data()?['pseudo']?.toString() ?? snapshot.data()?['pseudo']?.toString() ?? 'Moi';
+        _userPhotoUrl = profile.data()?['photoUrl']?.toString() ?? snapshot.data()?['photoUrl']?.toString();
       });
     } catch (_) {
       if (mounted) setState(() => _userPseudo = user.displayName ?? 'Moi');
