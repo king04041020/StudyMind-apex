@@ -3098,11 +3098,18 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
           'role': doc.data()['role']?.toString() ?? 'assistant',
           'text': doc.data()['text']?.toString() ?? '',
         }).toList();
-        final merged = <Map<String, String>>[];
-        final seen = <String>{};
-        for (final item in [..._messages, ...cloudMessages]) {
-          final key = '${item['role']}::${item['text']}';
-          if (seen.add(key)) merged.add(item);
+        final merged = _messages.map((item) => Map<String, String>.from(item)).toList();
+        final localCounts = <String, int>{};
+        final cloudCounts = <String, int>{};
+        String messageKey(Map<String, String> item) => '${item['role']}::${item['text']}';
+        for (final item in _messages) {
+          final key = messageKey(item);
+          localCounts[key] = (localCounts[key] ?? 0) + 1;
+        }
+        for (final item in cloudMessages) {
+          final key = messageKey(item);
+          cloudCounts[key] = (cloudCounts[key] ?? 0) + 1;
+          if (cloudCounts[key]! > (localCounts[key] ?? 0)) merged.add(item);
         }
         setState(() { _messages..clear()..addAll(merged); });
         await _writeLocalHistory(merged);
