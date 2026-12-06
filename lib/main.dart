@@ -10,6 +10,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'firebase_web_options.dart';
 import 'firebase_web_config_missing_app.dart';
@@ -35,6 +36,21 @@ const Color deepBlue = Color(0xFF070311);
 const Color panelBlue = Color(0xFF140A2A);
 const Color kavelyntGold = Color(0xFFFFC83D);
 const Color kavelyntPurple = Color(0xFF8B2CFF);
+
+Locale _localeForLanguage(String language) {
+  const codes = {
+    'Français': 'fr', 'English': 'en', 'العربية': 'ar',
+    'Português': 'pt', 'Español': 'es', '日本語': 'ja',
+    'Deutsch': 'de', '한국어': 'ko', 'Русский': 'ru',
+    '中文': 'zh', 'Lietuvių': 'lt', 'Polski': 'pl',
+    'हिन्दी': 'hi', 'Ελληνικά': 'el', 'Türkçe': 'tr',
+    'Lingala': 'fr', 'Swahili': 'fr',
+  };
+  final code = codes[language] ?? 'fr';
+  final supported = GlobalMaterialLocalizations.supportedLocales
+      .any((locale) => locale.languageCode == code);
+  return Locale(supported ? code : 'fr');
+}
 
 bool _hasPositiveAiVerdict(String output) {
   final matches = RegExp(
@@ -360,6 +376,13 @@ class _KavelyntAppState extends State<KavelyntApp> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Kavelynt',
+      locale: _localeForLanguage(_language),
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: GlobalMaterialLocalizations.supportedLocales,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: scheme,
