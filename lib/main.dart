@@ -1428,7 +1428,11 @@ class _CoursesPageState extends State<_CoursesPage> {
           child: Column(children: [
             ListTile(
               leading: Checkbox(value: _selected.contains(course.name), onChanged: (value) => setState(() { if (value == true) { _selected.add(course.name); } else { _selected.remove(course.name); } })),
-              title: Text(course.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+              title: Row(children: [
+                _ProgressTreeIcon(icon: Icons.account_tree_rounded, progress: course.progress),
+                const SizedBox(width: 10),
+                Expanded(child: Text(course.name, style: const TextStyle(fontWeight: FontWeight.bold))),
+              ]),
               subtitle: Text(course.detail),
             ),
             ExpansionTile(
@@ -1443,18 +1447,26 @@ class _CoursesPageState extends State<_CoursesPage> {
                     onTap: () => widget.onAddChapter(course)),
                 ...course.chapters.map((chapter) => ExpansionTile(
                   tilePadding: const EdgeInsets.only(left: 16, right: 8),
+                  leading: _ProgressTreeIcon(icon: Icons.call_split_rounded, progress: chapter.progress),
                   title: Text(chapter.name),
                   subtitle: Text('Sous-points ${chapter.subPoints.length}/7 • Fiches ${chapter.revisionSheetsCreated}/3 • Exercices ${chapter.exerciseGenerations}/3 • PDF ${chapter.pdfDownloads}/3'),
                   children: [
+                    ListTile(
+                      leading: Icon(chapter.completed ? Icons.check_circle : Icons.radio_button_unchecked, color: systemBlue),
+                      title: Text(chapter.completed ? 'Marquer le chapitre comme non terminé' : 'Marquer le chapitre comme terminé'),
+                      onTap: () => widget.onToggleChapterComplete(course, chapter),
+                    ),
                     if (chapter.subPoints.length < 7)
                       ListTile(leading: const Icon(Icons.add, color: systemBlue),
                         title: const Text('Ajouter un sous-point'),
                         trailing: Text('${7-chapter.subPoints.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
                         onTap: () => widget.onAddSubPoint(course, chapter)),
                     ...chapter.subPoints.map((point) => ListTile(
-                      leading: const Icon(Icons.subdirectory_arrow_right, color: kavelyntGold),
+                      leading: _ProgressTreeIcon(icon: Icons.eco_outlined, progress: point.completed ? 1.0 : 0.0),
                       title: Text(point.name),
                       subtitle: Text('Fiches ${point.revisionSheetsCreated}/2 • Photos ${point.photoUrls.length}'),
+                      trailing: Icon(point.completed ? Icons.check_circle : Icons.circle_outlined, color: point.completed ? Colors.green : Colors.white54),
+                      onTap: () => widget.onToggleSubPointComplete(course, chapter, point),
                     )),
                   ],
                 )),
