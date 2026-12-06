@@ -530,8 +530,8 @@ class _KavelyntAppState extends State<KavelyntApp> {
     }
     final eligibleCourses = _courses.where((course) => course.content.trim().length >= 20).toList();
     final source = eligibleCourses
-        .map((course) => 'MATIÈRE EXACTE: ${course.name}\\nCONTENU DU COURS:\\n${course.content}')
-        .join('\\n\\n---\\n\\n')
+        .map((course) => 'MATIÈRE EXACTE: ${course.name}\nCONTENU DU COURS:\n${course.content}')
+        .join('\n\n---\n\n')
         .trim();
     if (source.length < 20) {
       _messengerKey.currentState?.showSnackBar(const SnackBar(content: Text('Ajoute le contenu de tes cours pour générer des quêtes.')));
