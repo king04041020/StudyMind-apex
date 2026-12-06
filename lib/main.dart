@@ -401,6 +401,8 @@ class _KavelyntAppState extends State<KavelyntApp> {
                       onDeleteCourses: _deleteCourses,
                       onAddChapter: _addChapter,
                       onAddSubPoint: _addSubPoint,
+                      onToggleChapterComplete: _toggleChapterComplete,
+                      onToggleSubPointComplete: _toggleSubPointComplete,
                       onArchive: () => _navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => const StudyArtifactArchivePage())),
                     ),
                     _QuestsPage(
@@ -884,6 +886,22 @@ class _KavelyntAppState extends State<KavelyntApp> {
     }
   }
 
+  void _toggleChapterComplete(Course course, StudyChapter chapter) {
+    setState(() {
+      chapter.completed = !chapter.completed;
+      for (final point in chapter.subPoints) { point.completed = chapter.completed; }
+    });
+    _saveData();
+  }
+
+  void _toggleSubPointComplete(Course course, StudyChapter chapter, StudySubPoint point) {
+    setState(() {
+      point.completed = !point.completed;
+      chapter.completed = chapter.subPoints.isNotEmpty && chapter.subPoints.every((item) => item.completed);
+    });
+    _saveData();
+  }
+
   Future<void> _addChapter(Course course) async {
     if (course.chapters.length >= 5) {
       _messengerKey.currentState?.showSnackBar(const SnackBar(content: Text('Limite atteinte : 5 chapitres maximum par matière.')));
@@ -1030,24 +1048,26 @@ class _KavelyntAppState extends State<KavelyntApp> {
 
 
 class StudySubPoint {
-  StudySubPoint({required this.name, this.content = '', this.revisionSheetsCreated = 0, List<String>? photoUrls})
+  StudySubPoint({required this.name, this.content = '', this.revisionSheetsCreated = 0, this.completed = false, List<String>? photoUrls})
       : photoUrls = photoUrls ?? [];
   final String name;
   final String content;
   int revisionSheetsCreated;
+  bool completed;
   final List<String> photoUrls;
-  Map<String, dynamic> toJson() => {'name': name, 'content': content, 'revisionSheetsCreated': revisionSheetsCreated, 'photoUrls': photoUrls};
+  Map<String, dynamic> toJson() => {'name': name, 'content': content, 'revisionSheetsCreated': revisionSheetsCreated, 'completed': completed, 'photoUrls': photoUrls};
   factory StudySubPoint.fromJson(Map<String, dynamic> json) => StudySubPoint(
     name: json['name']?.toString() ?? 'Sous-point',
     content: json['content']?.toString() ?? '',
     revisionSheetsCreated: (json['revisionSheetsCreated'] as num?)?.toInt() ?? 0,
+    completed: json['completed'] as bool? ?? false,
     photoUrls: (json['photoUrls'] as List?)?.map((e) => e.toString()).toList(),
   );
 }
 
 class StudyChapter {
   StudyChapter({required this.name, this.content = '', List<StudySubPoint>? subPoints,
-    this.revisionSheetsCreated = 0, this.exerciseGenerations = 0, this.pdfDownloads = 0, List<String>? photoUrls})
+    this.revisionSheetsCreated = 0, this.exerciseGenerations = 0, this.pdfDownloads = 0, this.completed = false, List<String>? photoUrls})
       : subPoints = subPoints ?? [], photoUrls = photoUrls ?? [];
   final String name;
   final String content;
@@ -1055,11 +1075,13 @@ class StudyChapter {
   int revisionSheetsCreated;
   int exerciseGenerations;
   int pdfDownloads;
+  bool completed;
+  double get progress => subPoints.isEmpty ? (completed ? 1.0 : 0.0) : subPoints.where((point) => point.completed).length / subPoints.length;
   final List<String> photoUrls;
   Map<String, dynamic> toJson() => {
     'name': name, 'content': content, 'subPoints': subPoints.map((e) => e.toJson()).toList(),
     'revisionSheetsCreated': revisionSheetsCreated, 'exerciseGenerations': exerciseGenerations,
-    'pdfDownloads': pdfDownloads, 'photoUrls': photoUrls,
+    'pdfDownloads': pdfDownloads, 'completed': completed, 'photoUrls': photoUrls,
   };
   factory StudyChapter.fromJson(Map<String, dynamic> json) => StudyChapter(
     name: json['name']?.toString() ?? 'Chapitre',
@@ -1068,6 +1090,7 @@ class StudyChapter {
     revisionSheetsCreated: (json['revisionSheetsCreated'] as num?)?.toInt() ?? 0,
     exerciseGenerations: (json['exerciseGenerations'] as num?)?.toInt() ?? 0,
     pdfDownloads: (json['pdfDownloads'] as num?)?.toInt() ?? 0,
+    completed: json['completed'] as bool? ?? false,
     photoUrls: (json['photoUrls'] as List?)?.map((e) => e.toString()).toList(),
   );
 }
@@ -1081,6 +1104,7 @@ class Course {
   final IconData icon;
   final String content;
   final List<StudyChapter> chapters;
+  double get progress => chapters.isEmpty ? 0.0 : chapters.map((chapter) => chapter.progress).fold<double>(0.0, (sum, value) => sum + value) / chapters.length;
 
   Map<String, dynamic> toJson() => {
     'name': name, 'detail': detail, 'iconCodePoint': icon.codePoint,
@@ -1097,6 +1121,22 @@ class Course {
       fontFamily: json['fontFamily'] as String? ?? 'MaterialIcons',
       fontPackage: json['fontPackage'] as String?),
   );
+}
+
+class _ProgressTreeIcon extends StatelessWidget {
+  const _ProgressTreeIcon({required this.icon, required this.progress});
+  final IconData icon;
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = progress.clamp(0.0, 1.0);
+    final percent = (value * 100).round();
+    return SizedBox(width: 48, height: 48, child: Stack(alignment: Alignment.center, children: [
+      SizedBox.expand(child: CircularProgressIndicator(value: value, strokeWidth: 3, backgroundColor: Colors.white12, valueColor: const AlwaysStoppedAnimation<Color>(systemBlue))),
+      Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 17, color: kavelyntGold), Text('${percent}%', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900))]),
+    ]));
+  }
 }
 
 class _RankPromotionDialog extends StatefulWidget {
@@ -1315,7 +1355,7 @@ class _CoursesPage extends StatefulWidget {
     required this.courses, required this.onAdd, required this.onExercise,
     required this.onImport, required this.onTakePhoto, required this.onWorksheet,
     required this.onSummary, required this.onSecretQuest,
-    required this.onDeleteCourses, required this.onAddChapter, required this.onAddSubPoint, required this.onArchive,
+    required this.onDeleteCourses, required this.onAddChapter, required this.onAddSubPoint, required this.onToggleChapterComplete, required this.onToggleSubPointComplete, required this.onArchive,
   });
   final List<Course> courses;
   final VoidCallback onAdd;
@@ -1328,6 +1368,8 @@ class _CoursesPage extends StatefulWidget {
   final void Function(List<Course>) onDeleteCourses;
   final void Function(Course) onAddChapter;
   final void Function(Course, StudyChapter) onAddSubPoint;
+  final void Function(Course, StudyChapter) onToggleChapterComplete;
+  final void Function(Course, StudyChapter, StudySubPoint) onToggleSubPointComplete;
   final VoidCallback onArchive;
   @override
   State<_CoursesPage> createState() => _CoursesPageState();
