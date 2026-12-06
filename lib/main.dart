@@ -193,8 +193,36 @@ String _replaceUiTemplate(String source, String template, Map<String, String> va
 String _uiText(String value) {
   final direct = _activeUiTranslations[value];
   if (direct != null) return direct;
-  Match? match = RegExp(r'^(\\d+) XP
-
+  Match? match = RegExp(r'^(\d+) XP$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, '{points} XP', {'points': match.group(1)!});
+  match = RegExp(r'^(\d+) points de réussite$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, '{points} points de réussite', {'points': match.group(1)!});
+  match = RegExp(r'^CHASSEUR DE RANG (.+)$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, 'CHASSEUR DE RANG {rank}', {'rank': match.group(1)!});
+  match = RegExp(r'^Rang (.+)$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, 'Rang {rank}', {'rank': match.group(1)!});
+  match = RegExp(r'^(.+) • (.+)$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, '{assistantName} • {assistantStyle}', {'assistantName': match.group(1)!, 'assistantStyle': match.group(2)!});
+  match = RegExp(r'^(\d+) questions$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, '{count} questions', {'count': match.group(1)!});
+  match = RegExp(r'^Générations cette semaine : (\d+) / 3$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, 'Générations cette semaine : {count} / 3', {'count': match.group(1)!});
+  match = RegExp(r'^(.+) : \+(\d+) PR$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, '{label} : +{points} PR', {'label': match.group(1)!, 'points': match.group(2)!});
+  match = RegExp(r'^Mascotte : (.+)$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, 'Mascotte : {mascot}', {'mascot': match.group(1)!});
+  match = RegExp(r'^Mascotte modifiée : (.+)$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, 'Mascotte modifiée : {mascot}', {'mascot': match.group(1)!});
+  match = RegExp(r'^Ton Gardien est le (.+)\.$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, 'Ton Gardien est le {guardian}.', {'guardian': match.group(1)!});
+  match = RegExp(r'^Page (\d+) ajoutée$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, 'Page {count} ajoutée', {'count': match.group(1)!});
+  match = RegExp(r'^(.+) : prévu dans une prochaine version\.$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, '{feature} : prévu dans une prochaine version.', {'feature': match.group(1)!});
+  match = RegExp(r'^Matière « (.+) » créée et enregistrée\.$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, 'Matière « {name} » créée et enregistrée.', {'name': match.group(1)!});
+  return value;
+}
 
 class KText extends StatelessWidget {
   const KText(
