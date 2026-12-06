@@ -4,6 +4,7 @@ import 'file_bytes_stub.dart' if (dart.library.io) 'file_bytes_io.dart';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:printing/printing.dart';
+import 'package:file_saver/file_saver.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
@@ -230,14 +231,14 @@ class _KavelyntAppState extends State<KavelyntApp> {
       debugPrint('Kavelynt archive cloud save failed; local copy kept: $error');
     }
   }
-  Future<String> _generateStudyContent({required String task, required Course course, String answer = '', String difficulty = 'Moyen'}) async {
+  Future<String> _generateStudyContent({required String task, required Course course, String answer = '', String difficulty = 'Moyen', int questionCount = 10, List<String> courseNames = const []}) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw Exception('Connecte-toi à ton compte Firebase.');
     if (course.content.trim().length < 20) throw Exception('Ajoute le contenu du cours avant de générer une fiche ou un exercice.');
     final token = await user.getIdToken(true);
     final response = await http.post(Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate'),
       headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
-      body: jsonEncode({'task': task, 'course': course.name, 'text': course.content, 'answer': answer, 'difficulty': difficulty, 'language': _language}),
+      body: jsonEncode({'task': task, 'course': course.name, 'text': course.content, 'answer': answer, 'difficulty': difficulty, 'questionCount': questionCount, 'courseNames': courseNames, 'language': _language}),
     ).timeout(const Duration(seconds: 100));
     Map<String, dynamic> data;
     try {
@@ -711,45 +712,92 @@ class _KavelyntAppState extends State<KavelyntApp> {
   }
   Future<void> _takeCoursePhoto() async {
     try {
-      final photo = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 82, maxWidth: 2200);
-      if (photo == null) return;
-      final bytes = await photo.readAsBytes();
-      if (bytes.isEmpty || bytes.length > 8 * 1024 * 1024) {
-        throw Exception('La photo doit faire moins de 8 Mo. Reprends-la avec une résolution plus faible.');
+      final source = await showModalBottomSheet<ImageSource>(
+        context: _navigatorKey.currentContext!,
+        builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Choisir plusieurs photos dans la galerie'), onTap: () => Navigator.pop(ctx, ImageSource.gallery)),
+          ListTile(leading: const Icon(Icons.camera_alt_outlined), title: const Text('Photographier plusieurs pages'), onTap: () => Navigator.pop(ctx, ImageSource.camera)),
+        ])),
+      );
+      if (source == null) return;
+      final picker = ImagePicker();
+      final List<XFile> photos = [];
+      if (source == ImageSource.gallery) {
+        photos.addAll(await picker.pickMultiImage(imageQuality: 82, maxWidth: 2200));
+      } else {
+        while (photos.length < 12) {
+          final photo = await picker.pickImage(source: ImageSource.camera, imageQuality: 82, maxWidth: 2200);
+          if (photo == null) break;
+          photos.add(photo);
+          if (photos.length >= 12) break;
+          final addAnother = await showDialog<bool>(
+            context: _navigatorKey.currentContext!,
+            builder: (ctx) => AlertDialog(
+              title: Text('Page ${photos.length} ajoutée'),
+              content: const Text('Veux-tu photographier une autre page du même cours ?'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Terminer')),
+                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ajouter une page')),
+              ],
+            ),
+          );
+          if (addAnother != true) break;
+        }
       }
+      if (photos.isEmpty) return;
+      if (photos.length > 12) throw Exception('Sélectionne au maximum 12 pages à la fois.');
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) throw Exception('Connecte-toi à ton compte Firebase.');
       final token = await user.getIdToken(true);
-      final response = await http.post(
-        Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate'),
-        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
-        body: jsonEncode({'task': 'extract_course', 'course': 'Cours photographié', 'imageBase64': base64Encode(bytes), 'mimeType': photo.mimeType ?? 'image/jpeg'}),
-      ).timeout(const Duration(seconds: 100));
-      final decoded = jsonDecode(response.body);
-      final data = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception(data['error']?.toString() ?? 'Extraction impossible (HTTP ${response.statusCode}).');
+      final extractedPages = <String>[];
+      String title = 'Cours photographié';
+      for (var index = 0; index < photos.length; index++) {
+        final photo = photos[index];
+        final bytes = await photo.readAsBytes();
+        if (bytes.isEmpty || bytes.length > 8 * 1024 * 1024) {
+          throw Exception('La photo ${index + 1} doit faire moins de 8 Mo. Réduis sa résolution puis réessaie.');
+        }
+        final response = await http.post(
+          Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate'),
+          headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
+          body: jsonEncode({'task': 'extract_course', 'course': 'Cours photographié', 'imageBase64': base64Encode(bytes), 'mimeType': photo.mimeType ?? 'image/jpeg'}),
+        ).timeout(const Duration(seconds: 100));
+        Map<String, dynamic> data;
+        try {
+          final decoded = jsonDecode(response.body);
+          data = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+        } catch (_) {
+          throw Exception('La page ${index + 1} a renvoyé une réponse illisible.');
+        }
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          throw Exception(data['error']?.toString() ?? 'Extraction de la page ${index + 1} impossible (HTTP ${response.statusCode}).');
+        }
+        final extracted = data['content']?.toString().trim() ?? '';
+        if (extracted.length < 20) throw Exception('La page ${index + 1} est trop floue ou illisible. Reprends-la avec une bonne lumière.');
+        final lines = extracted.split('\n');
+        if (index == 0) {
+          final firstLine = lines.isNotEmpty ? lines.first.trim() : '';
+          if (firstLine.toUpperCase().startsWith('TITRE:')) title = firstLine.substring(6).trim();
+          extractedPages.add(index == 0 && title != 'Cours photographié' ? lines.skip(1).join('\n').trim() : extracted);
+        } else {
+          extractedPages.add('PAGE ${index + 1}\n$extracted');
+        }
       }
-      final extracted = data['content']?.toString().trim() ?? '';
-      if (extracted.length < 30) throw Exception('Le texte de la photo est trop court ou illisible. Reprends la photo avec une bonne lumière.');
-      final extractedLines = extracted.split('\n');
-      final titleLine = extractedLines.isNotEmpty ? extractedLines.first.trim() : '';
-      final title = titleLine.toUpperCase().startsWith('TITRE:')
-          ? titleLine.substring(6).trim()
-          : 'Cours photographié';
-      final content = title == 'Cours photographié' ? extracted : extractedLines.skip(1).join('\n').trim();
+      if (title.trim().isEmpty) title = 'Cours photographié';
       if (_courses.any((c) => c.name.trim().toLowerCase() == title.toLowerCase())) {
         throw Exception('Une matière portant ce nom existe déjà.');
       }
-      final course = Course(name: title, detail: 'Cours photographié • ${content.length} caractères', icon: Icons.camera_alt_outlined, content: content.isEmpty ? extracted : content);
+      final content = extractedPages.where((page) => page.trim().isNotEmpty).join('\n\n');
+      if (content.length < 30) throw Exception('Le texte extrait est trop court pour créer une matière.');
+      final course = Course(name: title, detail: '${photos.length} page(s) photographiée(s) • ${content.length} caractères', icon: Icons.camera_alt_outlined, content: content);
       setState(() => _courses.add(course));
       await _saveData();
       if (!mounted) return;
-      _messengerKey.currentState?.showSnackBar(SnackBar(content: Text('Matière « $title » créée à partir de la photo.')));
+      _messengerKey.currentState?.showSnackBar(SnackBar(content: Text('Matière « $title » créée à partir de ${photos.length} page(s).')));
       _showSummary(course);
     } catch (error) {
       if (!mounted) return;
-      _messengerKey.currentState?.showSnackBar(SnackBar(content: Text('Photo du cours impossible : $error')));
+      _messengerKey.currentState?.showSnackBar(SnackBar(content: Text('Import des photos impossible : $error')));
     }
   }
 
@@ -758,23 +806,74 @@ class _KavelyntAppState extends State<KavelyntApp> {
       _messengerKey.currentState?.showSnackBar(const SnackBar(content: Text('Ajoute le contenu du cours avant de créer une feuille d’exercices.')));
       return;
     }
+    String difficulty = 'Moyen';
+    int questionCount = 10;
+    final options = await showDialog<bool>(
+      context: _navigatorKey.currentContext!,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
+        title: const Text('Personnaliser la feuille PDF'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButtonFormField<String>(
+            value: difficulty,
+            decoration: const InputDecoration(labelText: 'Niveau de difficulté'),
+            items: const ['Facile', 'Moyen', 'Difficile', 'Progressif'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+            onChanged: (v) { if (v != null) setDialogState(() => difficulty = v); },
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int>(
+            value: questionCount,
+            decoration: const InputDecoration(labelText: 'Nombre de questions'),
+            items: const [5, 10, 15, 20].map((v) => DropdownMenuItem(value: v, child: Text('$v questions'))).toList(),
+            onChanged: (v) { if (v != null) setDialogState(() => questionCount = v); },
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Générer')),
+        ],
+      )),
+    );
+    if (options != true) return;
     showDialog(context: _navigatorKey.currentContext!, barrierDismissible: false, builder: (_) => const AlertDialog(content: Row(children: [CircularProgressIndicator(), SizedBox(width: 14), Expanded(child: Text('KING prépare ta feuille d’exercices…'))])));
     try {
-      final content = await _generateStudyContent(task: 'worksheet', course: course, difficulty: 'Progressif');
+      final content = await _generateStudyContent(task: 'worksheet', course: course, difficulty: difficulty, questionCount: questionCount);
       try { await _saveStudyArtifact('worksheet', course, content); } catch (e) { debugPrint('Worksheet archive failed: $e'); }
       if (!mounted) return;
       _navigatorKey.currentState?.pop();
       final document = PdfDocument();
       try {
         final page = document.pages.add();
-        final printable = 'Kavelynt • ${course.name}\nFEUILLE D’EXERCICES\n\n$content\n\nNom : __________________________    Date : ______________';
+        final printable = 'Kavelynt • ${course.name}\nFEUILLE D’EXERCICES\nDifficulté : $difficulty • $questionCount questions\n\n$content\n\nNom : __________________________    Date : ______________';
         PdfTextElement(text: printable, font: PdfStandardFont(PdfFontFamily.helvetica, 11)).draw(
           page: page,
           bounds: Rect.fromLTWH(36, 36, page.getClientSize().width - 72, page.getClientSize().height - 72),
           format: PdfLayoutFormat(layoutType: PdfLayoutType.paginate),
         );
         final bytes = Uint8List.fromList(await document.save());
-        await Printing.layoutPdf(name: 'Kavelynt-exercices.pdf', onLayout: (_) async => bytes);
+        final safeName = course.name.replaceAll(RegExp(r'[^a-zA-Z0-9_-]+'), '_');
+        if (!mounted) return;
+        showDialog<void>(
+          context: _navigatorKey.currentContext!,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Ta feuille PDF est prête'),
+            content: Text('$questionCount questions • $difficulty\nTu peux enregistrer le PDF sur ton appareil ou l’imprimer.'),
+            actions: [
+              TextButton(onPressed: () async {
+                try {
+                  await FileSaver.instance.saveFile(name: 'Kavelynt-$safeName', bytes: bytes, ext: 'pdf', mimeType: MimeType.pdf);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  _messengerKey.currentState?.showSnackBar(const SnackBar(content: Text('PDF enregistré.')));
+                } catch (error) {
+                  if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Téléchargement impossible : $error')));
+                }
+              }, child: const Text('Télécharger PDF')),
+              FilledButton(onPressed: () async {
+                Navigator.pop(ctx);
+                await Printing.layoutPdf(name: 'Kavelynt-$safeName.pdf', onLayout: (_) async => bytes);
+              }, child: const Text('Imprimer')),
+            ],
+          ),
+        );
       } finally {
         document.dispose();
       }
@@ -784,7 +883,6 @@ class _KavelyntAppState extends State<KavelyntApp> {
       _messengerKey.currentState?.showSnackBar(SnackBar(content: Text('Feuille d’exercices impossible : $error')));
     }
   }
-
 
   Future<void> _addChapter(Course course) async {
     if (course.chapters.length >= 5) {
