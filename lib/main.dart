@@ -3036,30 +3036,66 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
     }
   }
 
+  String? get _localChatKey {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    return uid == null ? null : 'assistantChatHistory_$uid';
+  }
+
+  Future<void> _writeLocalHistory(List<Map<String, String>> messages) async {
+    final key = _localChatKey;
+    if (key == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(key, jsonEncode(messages));
+  }
+
   Future<void> _loadHistory() async {
     try {
+      final key = _localChatKey;
+      if (key != null) {
+        final prefs = await SharedPreferences.getInstance();
+        final cached = prefs.getString(key);
+        if (cached != null) {
+          final decoded = jsonDecode(cached);
+          if (decoded is List) {
+            final localMessages = decoded.whereType<Map>().map((item) => {
+              'role': item['role']?.toString() ?? 'assistant',
+              'text': item['text']?.toString() ?? '',
+            }).toList();
+            if (mounted && localMessages.isNotEmpty) setState(() { _messages..clear()..addAll(localMessages); });
+          }
+        }
+      }
       final ref = _chatMessages;
       if (ref == null) return;
       final snapshot = await ref.orderBy('createdAt').get();
       if (!mounted) return;
-      setState(() {
-        _messages..clear()..addAll(snapshot.docs.map((doc) => {
+      if (snapshot.docs.isNotEmpty) {
+        final cloudMessages = snapshot.docs.map((doc) => {
           'role': doc.data()['role']?.toString() ?? 'assistant',
           'text': doc.data()['text']?.toString() ?? '',
-        }));
-      });
+        }).toList();
+        setState(() { _messages..clear()..addAll(cloudMessages); });
+        await _writeLocalHistory(cloudMessages);
+      }
     } catch (error) {
       debugPrint('Kavelynt chat history load failed: $error');
-      if (mounted) setState(() => _error = 'Historique non chargé : vérifie ta connexion.');
+      if (mounted && _messages.isEmpty) setState(() => _error = 'Historique non chargé depuis le cloud. Vérifie ta connexion ; une copie locale sera utilisée si elle existe.');
     } finally {
       if (mounted) setState(() => _loadingHistory = false);
     }
   }
 
   Future<void> _saveChatMessage(String role, String text) async {
+    final local = _messages.map((item) => Map<String, String>.from(item)).toList();
+    await _writeLocalHistory(local);
     final ref = _chatMessages;
-    if (ref == null) throw Exception('Connecte-toi pour sauvegarder cette conversation.');
-    await ref.add({'role': role, 'text': text, 'createdAt': FieldValue.serverTimestamp()});
+    if (ref == null) throw Exception('Connecte-toi pour synchroniser cette conversation. Une copie locale est conservée.');
+    try {
+      await ref.add({'role': role, 'text': text, 'createdAt': FieldValue.serverTimestamp()});
+    } catch (error) {
+      debugPrint('Kavelynt cloud chat save failed; local copy retained: $error');
+      if (mounted) setState(() => _error = 'Conversation conservée sur cet appareil ; synchronisation cloud à réessayer.');
+    }
   }
 
   Future<void> _send() async {
@@ -3125,6 +3161,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
       actions: const [],
     ),
     body: Column(children:[
+      if (_loadingHistory) const LinearProgressIndicator(),
       Expanded(child: _messages.isEmpty ? Center(child: Text('Pose une question à ${widget.assistantName}. Le contenu de ta matière sera transmis si disponible.')) : ListView.builder(padding:const EdgeInsets.all(16), itemCount:_messages.length, itemBuilder:(context,index){ final m=_messages[index]; final mine=m['role']=='user'; return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft, child: Container(margin:const EdgeInsets.symmetric(vertical:6), padding:const EdgeInsets.all(12), constraints:const BoxConstraints(maxWidth:340), decoration:BoxDecoration(color:mine?const Color(0xFF124A68):panelBlue,borderRadius:BorderRadius.circular(14)), child: mine ? Row(mainAxisSize:MainAxisSize.min, crossAxisAlignment:CrossAxisAlignment.start, children:[CircleAvatar(radius:13,backgroundImage:_userPhotoUrl == null ? null : NetworkImage(_userPhotoUrl!),child:_userPhotoUrl == null ? const Icon(Icons.person,size:15) : null),const SizedBox(width:8),Flexible(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_userPseudo,style:const TextStyle(fontSize:10,fontWeight:FontWeight.bold,color:Colors.white70)),const SizedBox(height:3),Text(m['text']??'')]))]) : Text(m['text']??'')));})),
       if (_error != null) Padding(padding:const EdgeInsets.symmetric(horizontal:12), child:Text(_error!,style:const TextStyle(color:Colors.redAccent))),
       if (_sending) const LinearProgressIndicator(),
