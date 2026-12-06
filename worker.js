@@ -145,13 +145,6 @@ export default {
         const questionCount = Math.max(1, Math.min(30, Number(body.questionCount) || 10));
         const courseNames = Array.isArray(body.courseNames) ? body.courseNames.map(value => String(value).trim()).filter(Boolean).slice(0, 30) : [];
         const allowedCourseNames = courseNames.length ? courseNames : [course];
-        const fallbackQuests = () => Array.from({ length: 6 }, (_, index) => {
-          const courseName = allowedCourseNames[index % allowedCourseNames.length];
-          const main = index < 3;
-          const titles = ["Comprendre la leçon", "Retenir l’essentiel", "Appliquer le cours", "Mots-clés", "Mini-résumé", "Question de révision"];
-          const descriptions = ["Explique les notions principales de cette matière avec tes propres mots.", "Présente les définitions et les idées importantes de ce cours.", "Donne un exemple concret fondé sur le contenu étudié.", "Retrouve et définis cinq mots-clés présents dans ce cours.", "Résume cette leçon en cinq phrases.", "Écris puis réponds à une question importante sur cette leçon."];
-          return { id: "fallback-" + (index + 1), title: titles[index], description: descriptions[index], course: courseName, reward: main ? 5 : 3, type: main ? "Principale" : "Secondaire" };
-        });
         const source = String(body.text || "").trim().slice(0, 24000);
         const answer = String(body.answer || "").trim().slice(0, 6000);
         const imageBase64 = String(body.imageBase64 || "");
@@ -236,7 +229,7 @@ export default {
               "", "CORRECTION : les réponses doivent reprendre les définitions, explications et exemples du texte de référence."
             ].join("\\n");
           } else if (task === "quests") {
-            fallbackContent = JSON.stringify({ quests: fallbackQuests() });
+            return respond({ error: "Impossible de générer des quêtes fiables pour ces cours pour le moment. Réessaie plus tard.", code: "QUESTS_AI_UNAVAILABLE" }, 503);
           } else if (task === "secret_quest") {
             fallbackContent = JSON.stringify({title:"Défi secret : transmettre la leçon",description:"Explique une notion essentielle sans recopier le cours.",question:"Choisis une notion importante du cours, définis-la et illustre-la avec un exemple tiré de la leçon.",reward:2});
           } else if (task === "correction" || task === "quest_validation") {
@@ -296,7 +289,7 @@ export default {
               })) });
             } else {
               console.warn("Invalid Gemini quest JSON; using safe course-based fallback");
-              content = JSON.stringify({ quests: fallbackQuests() });
+              return respond({ error: "La réponse IA ne permet pas de créer des quêtes correctement liées aux cours. Réessaie.", code: "QUESTS_INVALID_RESPONSE" }, 502);
             }
           } else {
             const valid = parsed && typeof parsed.title === "string" &&
