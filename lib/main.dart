@@ -307,8 +307,7 @@ Locale _localeForLanguage(String language) {
     'Lingala': 'fr', 'Swahili': 'fr',
   };
   final code = codes[language] ?? 'fr';
-  final supported = GlobalMaterialLocalizations.supportedLocales
-      .any((locale) => locale.languageCode == code);
+  final supported = GlobalMaterialLocalizations.delegate.isSupported(Locale(code));
   return Locale(supported ? code : 'fr');
 }
 
@@ -645,7 +644,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      supportedLocales: GlobalMaterialLocalizations.supportedLocales,
+      supportedLocales: const [Locale('ar'), Locale('de'), Locale('en'), Locale('es'), Locale('fr'), Locale('hi'), Locale('ja'), Locale('ko'), Locale('pl'), Locale('pt'), Locale('ru'), Locale('tr'), Locale('zh')],
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: scheme,
@@ -2491,7 +2490,7 @@ class ProfilePhotoEditor extends StatefulWidget {
 class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
   String? _photoUrl;
   String? _photoData;
-  ImageProvider? get _profileImage => _photoData != null ? MemoryImage(base64Decode(_photoData!)) : (_photoUrl == null ? null : NetworkImage(_photoUrl!));
+  ImageProvider<Object>? get _profileImage => _photoData != null ? MemoryImage(base64Decode(_photoData!)) as ImageProvider<Object> : (_photoUrl == null ? null : NetworkImage(_photoUrl!) as ImageProvider<Object>);
   String _gender = 'Je préfère ne pas répondre';
   bool _busy = false;
 
@@ -3354,7 +3353,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
   String _userPseudo = 'Moi';
   String? _userPhotoUrl;
   String? _userPhotoData;
-  ImageProvider? get _userImage => _userPhotoData != null ? MemoryImage(base64Decode(_userPhotoData!)) : (_userPhotoUrl == null ? null : NetworkImage(_userPhotoUrl!));
+  ImageProvider<Object>? get _userImage => _userPhotoData != null ? MemoryImage(base64Decode(_userPhotoData!)) as ImageProvider<Object> : (_userPhotoUrl == null ? null : NetworkImage(_userPhotoUrl!) as ImageProvider<Object>);
 
   CollectionReference<Map<String, dynamic>>? get _chatMessages {
     final uid = FirebaseAuth.instance.currentUser?.uid;
