@@ -6,6 +6,7 @@ on:
     paths:
       - 'functions/**'
       - 'firestore.rules'
+      - 'storage.rules'
       - '.github/workflows/deploy-firebase.yml'
   workflow_dispatch:
 
@@ -40,7 +41,7 @@ jobs:
       - name: Install Firebase CLI
         run: npm install --global firebase-tools
 
-      # Firestore rules can be deployed without enabling Secret Manager or
-      # deploying Cloud Functions. Gemini remains in the Cloudflare Worker.
-      - name: Deploy Firestore rules only
-        run: firebase deploy --only firestore:rules --project studymind-4f791 --non-interactive
+      # Firestore and Storage rules are deployable on Spark without deploying Functions.
+      # Gemini remains in the Cloudflare Worker.
+      - name: Deploy Firestore and Storage rules only
+        run: firebase deploy --only firestore:rules,storage --project studymind-4f791 --non-interactive
