@@ -505,10 +505,10 @@ class _KavelyntAppState extends State<KavelyntApp> {
       await _saveData();
       return;
     }
-    final source = _courses
-        .where((course) => course.content.trim().length >= 20)
-        .map((course) => 'MATIÈRE: ${course.name}\n${course.content}')
-        .join('\n\n')
+    final eligibleCourses = _courses.where((course) => course.content.trim().length >= 20).toList();
+    final source = eligibleCourses
+        .map((course) => 'MATIÈRE EXACTE: ${course.name}\\nCONTENU DU COURS:\\n${course.content}')
+        .join('\\n\\n---\\n\\n')
         .trim();
     if (source.length < 20) {
       _messengerKey.currentState?.showSnackBar(const SnackBar(content: Text('Ajoute le contenu de tes cours pour générer des quêtes.')));
@@ -518,7 +518,8 @@ class _KavelyntAppState extends State<KavelyntApp> {
     try {
       final raw = await _generateStudyContent(
         task: 'quests',
-        course: Course(name: 'Toutes les matières', detail: 'Quêtes Kavelynt', icon: Icons.assignment, content: source),
+        course: Course(name: 'Quêtes liées aux matières', detail: 'Quêtes Kavelynt', icon: Icons.assignment, content: source),
+        courseNames: eligibleCourses.map((course) => course.name).toList(),
       );
       final cleaned = raw.replaceFirst(RegExp(r'^\s*\x60\x60\x60(?:json)?\s*'), '').replaceFirst(RegExp(r'\s*\x60\x60\x60\s*$'), '').trim();
       final decoded = jsonDecode(cleaned);
@@ -529,11 +530,14 @@ class _KavelyntAppState extends State<KavelyntApp> {
       for (final quest in quests.whereType<Map>()) {
         final title = quest['title']?.toString() ?? 'Mission Kavelynt';
         final parsedReward = int.tryParse(quest['reward']?.toString() ?? '') ?? 5;
+        final requestedCourse = quest['course']?.toString().trim() ?? '';
+        final matchingCourse = eligibleCourses.where((item) => item.name.trim().toLowerCase() == requestedCourse.toLowerCase());
+        if (matchingCourse.isEmpty) continue;
         items.add({
           'id': 'quest-$generationId-${items.length}',
           'title': title,
           'description': quest['description']?.toString() ?? '',
-          'course': quest['course']?.toString() ?? 'Toutes matières',
+          'course': matchingCourse.first.name,
           'type': quest['type']?.toString() ?? 'Principale',
           'reward': parsedReward.clamp(1, 20).toString(),
         });
@@ -589,11 +593,10 @@ class _KavelyntAppState extends State<KavelyntApp> {
               onPressed: checking || answerController.text.trim().length < 12 ? null : () async {
                 setDialogState(() { checking = true; feedback = 'KING vérifie ta réalisation…'; });
                 try {
-                  final courseName = (quest['course'] ?? '').toLowerCase();
-                  final matching = _courses.where((c) => c.name.toLowerCase() == courseName && c.content.trim().length >= 20);
-                  final available = _courses.where((c) => c.content.trim().length >= 20).toList();
-                  if (available.isEmpty) throw Exception('Ajoute le contenu du cours avant de faire vérifier cette quête.');
-                  final course = matching.isNotEmpty ? matching.first : available.first;
+                  final courseName = (quest['course'] ?? '').trim().toLowerCase();
+                  final matching = _courses.where((c) => c.name.trim().toLowerCase() == courseName && c.content.trim().length >= 20);
+                  if (matching.isEmpty) throw Exception('Cette quête ne correspond à aucune matière enregistrée. Génère de nouvelles quêtes.');
+                  final course = matching.first;
                   final verdict = await _generateStudyContent(
                     task: 'quest_validation',
                     course: course,
