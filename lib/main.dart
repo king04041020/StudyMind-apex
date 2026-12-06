@@ -41,6 +41,10 @@ const List<String> _uiTranslationCatalog = [
   "1. NOM DE TA MASCOTTE",
   "2. INVOQUE TON GARDIEN",
   "Adresse e-mail",
+  "Système",
+  "Cours",
+  "Quêtes",
+  "Profil",
   "Ajoute le contenu de tes cours pour générer des quêtes personnalisées.",
   "Ajoute le contenu de tes cours pour générer des quêtes.",
   "Ajoute le contenu du cours avant de créer une feuille d’exercices.",
@@ -706,19 +710,19 @@ class _KavelyntAppState extends State<KavelyntApp> {
                 destinations: const [
                   NavigationDestination(
                     icon: Icon(Icons.grid_view_rounded),
-                    label: 'Système',
+                    label: _uiText('Système'),
                   ),
                   NavigationDestination(
                     icon: Icon(Icons.menu_book_rounded),
-                    label: 'Cours',
+                    label: _uiText('Cours'),
                   ),
                   NavigationDestination(
                     icon: Icon(Icons.assignment_turned_in_outlined),
-                    label: 'Quêtes',
+                    label: _uiText('Quêtes'),
                   ),
                   NavigationDestination(
                     icon: Icon(Icons.person_outline),
-                    label: 'Profil',
+                    label: _uiText('Profil'),
                   ),
                 ],
               ),
