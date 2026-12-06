@@ -177,16 +177,8 @@ export default {
               "FEUILLE D’EXERCICES — " + course, "Difficulté : " + difficulty, "",
               "Consigne : réponds en utilisant uniquement le cours ci-dessous.", "",
               "COURS DE RÉFÉRENCE", shortExcerpt, "", "EXERCICES",
-              "1. Quel est le sujet principal de ce cours ? Définis-le avec tes propres mots.",
-              "2. Cite les notions ou mots-clés essentiels présentés dans le cours.",
-              "3. Explique la première idée importante et reformule-la simplement.",
-              "4. Présente les étapes, éléments ou caractéristiques décrits dans le cours.",
-              "5. Quelle relation le cours établit-il entre ses notions principales ?",
-              "6. Donne un exemple concret qui illustre une notion explicitement présentée.",
-              "7. Distingue deux notions du cours et explique leur différence.",
-              "8. Transforme une explication du cours en un schéma ou une liste structurée.",
-              "9. Rédige trois affirmations sur le cours : deux exactes et une inexacte, puis identifie l’inexacte.",
-              "10. Résume la leçon en cinq phrases.", "", "CORRIGÉ — éléments attendus",
+              ...Array.from({ length: questionCount }, (_, index) => (index + 1) + ". Réponds à une question précise en utilisant uniquement les notions et exemples du cours de référence."),
+              "", "CORRIGÉ — éléments attendus",
               "Les réponses doivent reprendre fidèlement les définitions, notions, relations et exemples du cours de référence, sans ajouter de notion extérieure."
             ].join("\\n");
           } else if (task === "revision" || task === "summary") {
