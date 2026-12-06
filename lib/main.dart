@@ -2530,7 +2530,7 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
       if (picked == null) return;
       setState(() => _busy = true);
       final bytes = await picked.readAsBytes();
-      if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) throw Exception('La photo doit faire moins de 5 Mo.');
+      if (bytes.isEmpty || bytes.length >= 5 * 1024 * 1024) throw Exception('La photo doit faire moins de 5 Mo.');
       final extension = (picked.mimeType?.split('/').last ?? 'jpeg').replaceAll('jpeg', 'jpg');
       final storagePath = 'profilePhotos/${user.uid}/avatar_${DateTime.now().microsecondsSinceEpoch}.$extension';
       final ref = FirebaseStorage.instance.ref().child(storagePath);
