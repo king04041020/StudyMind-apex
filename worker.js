@@ -68,7 +68,7 @@ export default {
     if (url.pathname === "/health" && request.method === "GET") {
       return respond({ status: "ok", service: "Kavelynt AI" });
     }
-    if (!["/api/chat", "/api/generate"].includes(url.pathname) || request.method !== "POST") {
+    if (!["/api/chat", "/api/generate", "/api/translate-ui"].includes(url.pathname) || request.method !== "POST") {
       return respond({ error: "Route introuvable" }, 404);
     }
     try {
@@ -106,11 +106,45 @@ export default {
         }
       }
 
+      if (url.pathname === "/api/translate-ui") {
+        const language = String(body.language || "").slice(0, 40);
+        const strings = Array.isArray(body.strings)
+          ? body.strings.slice(0, 160).map(value => String(value).slice(0, 400))
+          : [];
+        if (!language || strings.length === 0 || strings.length > 160) {
+          return respond({ error: "Langue ou catalogue de traduction invalide." }, 400);
+        }
+        const prompt = `Traduis chacun des textes suivants du français vers ${language}. Retourne uniquement un objet JSON valide de forme {"translations":["..."]}. Le tableau doit contenir exactement ${strings.length} éléments, dans le même ordre que la liste source. Ne fusionne aucun élément, n’en oublie aucun et n’ajoute aucun commentaire. Conserve exactement les variables, nombres, signes, retours à la ligne, noms KAVELYNT, KING, QUEEN et le sigle PR. Utilise une formulation naturelle adaptée à l’interface d’une application éducative. Textes source : ${JSON.stringify(strings)}`;
+        const translated = await callGemini({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.1, maxOutputTokens: 8192 }
+        }, geminiApiKey);
+        if (!translated.ok) {
+          return respond({ error: "Traduction de l’interface momentanément indisponible.", code: "UI_TRANSLATION_UNAVAILABLE" }, 503);
+        }
+        const rawTranslation = translated.data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("\n").trim() || "";
+        const cleanedTranslation = rawTranslation.replace(/\\x60{3}(?:json)?/gi, "").trim();
+        const firstBrace = cleanedTranslation.indexOf("{");
+        const lastBrace = cleanedTranslation.lastIndexOf("}");
+        let parsedTranslation = null;
+        if (firstBrace >= 0 && lastBrace > firstBrace) {
+          try { parsedTranslation = JSON.parse(cleanedTranslation.slice(firstBrace, lastBrace + 1)); } catch (_) {}
+        }
+        const translations = parsedTranslation?.translations;
+        if (!Array.isArray(translations) || translations.length !== strings.length || translations.some(value => typeof value !== "string" || !value.trim())) {
+          return respond({ error: "Le modèle a renvoyé un catalogue de traduction incomplet.", code: "UI_TRANSLATION_INVALID" }, 502);
+        }
+        return respond({ translations, language, model: translated.model });
+      }
+
       if (url.pathname === "/api/generate") {
         const task = String(body.task || "").toLowerCase();
         const language = String(body.language || "Français").slice(0, 40);
         const course = String(body.course || "Matière non précisée").slice(0, 120);
         const difficulty = String(body.difficulty || "Moyen").slice(0, 30);
+        const questionCount = Math.max(1, Math.min(30, Number(body.questionCount) || 10));
+        const courseNames = Array.isArray(body.courseNames) ? body.courseNames.map(value => String(value).trim()).filter(Boolean).slice(0, 30) : [];
+        const allowedCourseNames = courseNames.length ? courseNames : [course];
         const source = String(body.text || "").trim().slice(0, 24000);
         const answer = String(body.answer || "").trim().slice(0, 6000);
         const imageBase64 = String(body.imageBase64 || "");
@@ -128,9 +162,9 @@ export default {
         if (task === "extract_course") {
           prompt = "Lis fidèlement cette photo de cours. Transcris le texte lisible en conservant titres, définitions, exemples, formules et listes. N'invente pas les parties floues. Commence par TITRE: suivi d'un titre court, puis le cours transcrit. Indique [passage illisible] si nécessaire. Réponds en français.";
         } else if (task === "worksheet") {
-          prompt = "Crée une feuille imprimable de 10 exercices progressifs strictement fondés sur le cours. Numérote les exercices, varie les questions, laisse de la place pour les réponses et n'ajoute aucune notion non étudiée. Termine par une section CORRIGÉ séparée avec réponses et brèves explications. Pas de texte de conversation.";
+          prompt = "Crée exactement " + questionCount + " exercices de difficulté " + difficulty + ", strictement fondés sur le cours. Numérote chaque question, varie les formats, laisse de la place pour les réponses et n’ajoute aucune notion non étudiée. Termine par une section CORRIGÉ séparée avec les réponses et de brèves explications. Pas de texte de conversation.";
         } else if (task === "quests") {
-          prompt = 'Génère 6 quêtes pédagogiques personnalisées, 3 principales et 3 secondaires, réparties entre les matières du contenu. Réponds uniquement en JSON valide : {"quests":[{"id":"id-stable","title":"...","description":"...","course":"...","type":"Principale ou Secondaire","reward":5}]}. Les quêtes doivent être concrètes, variées et réalisables par un élève. Récompenses entières de 3 à 10 PR.';
+          prompt = "Génère exactement 6 quêtes pédagogiques : 3 principales et 3 secondaires. Chaque quête doit porter sur une matière précise parmi cette liste autorisée : " + JSON.stringify(allowedCourseNames) + ". Le champ course doit reprendre exactement le nom d’une matière de cette liste. Utilise uniquement le passage MATIÈRE EXACTE correspondant et ne mélange jamais deux matières dans une même quête. Chaque consigne doit vérifier une notion réellement présente dans le contenu de la matière indiquée. Réponds uniquement en JSON valide : {\"quests\":[{\"id\":\"id-stable\",\"title\":\"...\",\"description\":\"...\",\"course\":\"nom exact de la matière\",\"type\":\"Principale ou Secondaire\",\"reward\":5}]}. Les quêtes doivent être concrètes, variées et réalisables par un élève.";
         } else if (task === "secret_quest") {
           prompt = "Crée une quête secrète originale, stimulante et faisable, strictement liée à la leçon fournie. Réponds uniquement en JSON valide avec les clés title, description, question, reward. La question doit demander une démonstration ou une explication précise fondée sur le cours. reward doit être 2. Ne donne jamais la solution.";
         } else if (task === "quest_validation") {
@@ -167,16 +201,8 @@ export default {
               "FEUILLE D’EXERCICES — " + course, "Difficulté : " + difficulty, "",
               "Consigne : réponds en utilisant uniquement le cours ci-dessous.", "",
               "COURS DE RÉFÉRENCE", shortExcerpt, "", "EXERCICES",
-              "1. Quel est le sujet principal de ce cours ? Définis-le avec tes propres mots.",
-              "2. Cite les notions ou mots-clés essentiels présentés dans le cours.",
-              "3. Explique la première idée importante et reformule-la simplement.",
-              "4. Présente les étapes, éléments ou caractéristiques décrits dans le cours.",
-              "5. Quelle relation le cours établit-il entre ses notions principales ?",
-              "6. Donne un exemple concret qui illustre une notion explicitement présentée.",
-              "7. Distingue deux notions du cours et explique leur différence.",
-              "8. Transforme une explication du cours en un schéma ou une liste structurée.",
-              "9. Rédige trois affirmations sur le cours : deux exactes et une inexacte, puis identifie l’inexacte.",
-              "10. Résume la leçon en cinq phrases.", "", "CORRIGÉ — éléments attendus",
+              ...Array.from({ length: questionCount }, (_, index) => (index + 1) + ". Réponds à une question précise en utilisant uniquement les notions et exemples du cours de référence."),
+              "", "CORRIGÉ — éléments attendus",
               "Les réponses doivent reprendre fidèlement les définitions, notions, relations et exemples du cours de référence, sans ajouter de notion extérieure."
             ].join("\\n");
           } else if (task === "revision" || task === "summary") {
@@ -203,14 +229,7 @@ export default {
               "", "CORRECTION : les réponses doivent reprendre les définitions, explications et exemples du texte de référence."
             ].join("\\n");
           } else if (task === "quests") {
-            fallbackContent = JSON.stringify({ quests: [
-              {id:"fallback-main-1",title:"Comprendre la leçon",description:"Explique les notions principales de ce cours avec tes propres mots.",course,reward:5,type:"Principale"},
-              {id:"fallback-main-2",title:"Retenir l’essentiel",description:"Présente les définitions et les idées importantes du cours.",course,reward:5,type:"Principale"},
-              {id:"fallback-main-3",title:"Appliquer le cours",description:"Donne un exemple concret fondé sur le contenu étudié.",course,reward:5,type:"Principale"},
-              {id:"fallback-side-1",title:"Mots-clés",description:"Retrouve et définis cinq mots-clés du cours.",course,reward:3,type:"Secondaire"},
-              {id:"fallback-side-2",title:"Mini-résumé",description:"Résume le cours en cinq phrases.",course,reward:3,type:"Secondaire"},
-              {id:"fallback-side-3",title:"Question de révision",description:"Écris puis réponds à une question importante sur la leçon.",course,reward:3,type:"Secondaire"}
-            ]});
+            return respond({ error: "Impossible de générer des quêtes fiables pour ces cours pour le moment. Réessaie plus tard.", code: "QUESTS_AI_UNAVAILABLE" }, 503);
           } else if (task === "secret_quest") {
             fallbackContent = JSON.stringify({title:"Défi secret : transmettre la leçon",description:"Explique une notion essentielle sans recopier le cours.",question:"Choisis une notion importante du cours, définis-la et illustre-la avec un exemple tiré de la leçon.",reward:2});
           } else if (task === "correction" || task === "quest_validation") {
@@ -256,9 +275,10 @@ export default {
             const valid = list.filter(q =>
               q && typeof q.title === "string" && q.title.trim() &&
               typeof q.description === "string" && q.description.trim() &&
-              ["Principale", "Secondaire"].includes(q.type)
-            ).slice(0, 12);
-            if (valid.length >= 2) {
+              ["Principale", "Secondaire"].includes(q.type) &&
+              allowedCourseNames.includes(String(q.course || "").trim())
+            ).slice(0, 6);
+            if (valid.length === 6) {
               content = JSON.stringify({ quests: valid.map((q, index) => ({
                 id: String(q.id || `quest-${index + 1}`).slice(0, 80),
                 title: q.title.slice(0, 120),
@@ -269,14 +289,7 @@ export default {
               })) });
             } else {
               console.warn("Invalid Gemini quest JSON; using safe course-based fallback");
-              content = JSON.stringify({ quests: [
-                {id:"fallback-main-1",title:"Comprendre la leçon",description:"Explique les notions principales de ce cours avec tes propres mots.",course,reward:5,type:"Principale"},
-                {id:"fallback-main-2",title:"Retenir l’essentiel",description:"Présente les définitions et les idées importantes du cours.",course,reward:5,type:"Principale"},
-                {id:"fallback-main-3",title:"Appliquer le cours",description:"Donne un exemple concret fondé sur le contenu étudié.",course,reward:5,type:"Principale"},
-                {id:"fallback-side-1",title:"Mots-clés",description:"Retrouve et définis cinq mots-clés du cours.",course,reward:3,type:"Secondaire"},
-                {id:"fallback-side-2",title:"Mini-résumé",description:"Résume le cours en cinq phrases.",course,reward:3,type:"Secondaire"},
-                {id:"fallback-side-3",title:"Question de révision",description:"Écris puis réponds à une question importante sur la leçon.",course,reward:3,type:"Secondaire"}
-              ]});
+              return respond({ error: "La réponse IA ne permet pas de créer des quêtes correctement liées aux cours. Réessaie.", code: "QUESTS_INVALID_RESPONSE" }, 502);
             }
           } else {
             const valid = parsed && typeof parsed.title === "string" &&

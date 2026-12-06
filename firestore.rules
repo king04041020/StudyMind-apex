@@ -2,18 +2,16 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
+    function owns(userId) { return signedIn() && request.auth.uid == userId; }
     function isFounder() { return signedIn() && request.auth.uid == 'npOeGPmuHXQtQbkJZqcJwWz71y62'; }
 
     match /users/{userId} {
-      allow read: if signedIn() && request.auth.uid == userId;
+      allow read: if owns(userId);
       allow create, update, delete: if false;
 
-      // Une identité peut être créée une seule fois par son propriétaire.
-      // Elle reste ensuite immuable côté client.
       match /systemIdentity/{identityId} {
-        allow read: if signedIn() && request.auth.uid == userId;
-        allow create: if signedIn()
-          && request.auth.uid == userId
+        allow read: if owns(userId);
+        allow create: if owns(userId)
           && identityId == 'main'
           && request.resource.data.keys().hasOnly(['mascotName', 'guardian', 'assignedAt', 'schemaVersion'])
           && request.resource.data.keys().hasAll(['mascotName', 'guardian', 'assignedAt', 'schemaVersion'])
@@ -21,22 +19,65 @@ service cloud.firestore {
           && request.resource.data.guardian in ['Phénix', 'Dragon', 'Griffon']
           && request.resource.data.assignedAt == request.time
           && request.resource.data.schemaVersion == 1;
+        // Seul le fondateur peut changer le nom de sa propre mascotte.
+        // Le Gardien et la date d'attribution restent immuables.
+        allow update: if owns(userId)
+          && isFounder()
+          && identityId == 'main'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mascotName'])
+          && request.resource.data.mascotName in ['NEXAR', 'KAIROS', 'VYRAK', 'KIKO', 'MOKI', 'NYXO', 'KAYN', 'NOVA', 'LYNX']
+          && request.resource.data.guardian == resource.data.guardian
+          && request.resource.data.assignedAt == resource.data.assignedAt
+          && request.resource.data.schemaVersion == resource.data.schemaVersion;
+        allow delete: if false;
+      }
+
+      match /appData/{documentId} {
+        allow read: if owns(userId) && documentId == 'main';
+        allow create, update: if owns(userId) && documentId == 'main';
+        allow delete: if false;
+      }
+
+      match /profile/{profileId} {
+        allow read: if owns(userId) && profileId == 'main';
+        allow create, update: if owns(userId)
+          && profileId == 'main'
+          && request.resource.data.keys().hasOnly(['pseudo', 'gender', 'photoUrl', 'photoPath', 'photoData', 'updatedAt'])
+          && (!('pseudo' in request.resource.data) || request.resource.data.pseudo is string)
+          && (!('gender' in request.resource.data) || request.resource.data.gender in ['Je préfère ne pas répondre', 'Femme', 'Homme', 'Autre'])
+          && (!('photoUrl' in request.resource.data) || request.resource.data.photoUrl is string)
+          && (!('photoPath' in request.resource.data) || request.resource.data.photoPath is string)
+          && (!('photoData' in request.resource.data) || (request.resource.data.photoData is string && request.resource.data.photoData.size() <= 550000))
+          && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt == request.time);
+        allow delete: if false;
+      }
+
+      match /studyArtifacts/{artifactId} {
+        allow read, create, update, delete: if owns(userId);
+      }
+
+      match /assistantChats/{chatId}/messages/{messageId} {
+        allow read: if owns(userId);
+        allow create: if owns(userId)
+          && request.resource.data.keys().hasOnly(['role', 'text', 'createdAt'])
+          && request.resource.data.keys().hasAll(['role', 'text', 'createdAt'])
+          && request.resource.data.role in ['user', 'assistant']
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 20000
+          && request.resource.data.createdAt == request.time;
         allow update, delete: if false;
       }
-    }
-    // État minimal du guide : l'utilisateur peut uniquement confirmer
-    // qu'il a terminé le guide, sans modifier le document principal du profil.
-    match /users/{userId}/appState/{stateId} {
-      allow read: if signedIn() && request.auth.uid == userId
-        && stateId == 'guide';
-      allow create, update: if signedIn()
-        && request.auth.uid == userId
-        && stateId == 'guide'
-        && request.resource.data.keys().hasOnly(['guideCompleted', 'guideCompletedAt'])
-        && request.resource.data.keys().hasAll(['guideCompleted', 'guideCompletedAt'])
-        && request.resource.data.guideCompleted == true
-        && request.resource.data.guideCompletedAt == request.time;
-      allow delete: if false;
+
+      match /appState/{stateId} {
+        allow read: if owns(userId) && stateId == 'guide';
+        allow create, update: if owns(userId)
+          && stateId == 'guide'
+          && request.resource.data.keys().hasOnly(['guideCompleted', 'guideCompletedAt'])
+          && request.resource.data.keys().hasAll(['guideCompleted', 'guideCompletedAt'])
+          && request.resource.data.guideCompleted == true
+          && request.resource.data.guideCompletedAt == request.time;
+        allow delete: if false;
+      }
     }
 
     match /adminAudit/{entryId} {

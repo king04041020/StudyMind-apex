@@ -4,17 +4,18 @@ import 'file_bytes_stub.dart' if (dart.library.io) 'file_bytes_io.dart';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:printing/printing.dart';
+import 'package:file_saver/file_saver.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'firebase_web_options.dart';
 import 'firebase_web_config_missing_app.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,6 +35,281 @@ const Color deepBlue = Color(0xFF070311);
 const Color panelBlue = Color(0xFF140A2A);
 const Color kavelyntGold = Color(0xFFFFC83D);
 const Color kavelyntPurple = Color(0xFF8B2CFF);
+
+const List<String> _uiTranslationCatalog = [
+  "1. NOM DE TA MASCOTTE",
+  "2. INVOQUE TON GARDIEN",
+  "Adresse e-mail",
+  "Système",
+  "Ton Gardien et le nom de ta mascotte sont enregistrés sur ton compte.",
+  "Ton Gardien t’accompagne",
+  "Termine tes exercices et tes quêtes pour gagner des PR et monter en rang.",
+  "Progresse avec les quêtes",
+  "Demande des explications, des fiches et des exercices adaptés à tes documents.",
+  "Travaille avec l’IA",
+  "Crée tes espaces de cours, puis ajoute les contenus à réviser.",
+  "Organise tes cours",
+  "Tes statistiques et préférences",
+  "PROFIL DU CHASSEUR",
+  "Missions adaptées à tes cours • renouvellement tous les 14 jours",
+  "JOURNAL DES QUÊTES",
+  "Tes espaces de connaissances",
+  "BIBLIOTHÈQUE",
+  "Cours",
+  "Quêtes",
+  "Profil",
+  "Ajoute le contenu de tes cours pour générer des quêtes personnalisées.",
+  "Ajoute le contenu de tes cours pour générer des quêtes.",
+  "Ajoute le contenu du cours avant de créer une feuille d’exercices.",
+  "Ajouter",
+  "Ajouter un chapitre",
+  "Ajouter un sous-point",
+  "Ajouter une page",
+  "Annuler",
+  "Annuler la sélection",
+  "Apprendre • Réviser • Réussir",
+  "Astuce : crée une matière pour organiser tes révisions par cours.",
+  "Aucune fiche ou aucun exercice enregistré pour le moment.",
+  "BIENVENUE DANS KAVELYNT",
+  "Caméra",
+  "Ce nom sera définitif. Seul le fondateur pourra exceptionnellement le modifier.",
+  "Cette matière existe déjà.",
+  "Cette quête secrète est déjà accomplie. Les PR ont été attribués une seule fois.",
+  "Chaque quête doit être réellement accomplie puis expliquée. KING vérifie ta réponse avant d’attribuer les PR. Tu peux générer au maximum 3 séries de quêtes IA par semaine. Les récompenses ne sont attribuées qu’une seule fois.",
+  "Choisir plusieurs photos dans la galerie",
+  "Choisis le nom de ton compagnon, puis invoque ton Gardien.",
+  "CHOISIS TA DIFFICULTÉ",
+  "Choix",
+  "Colle ici ton cours pour permettre à KING de créer des fiches et exercices IA.",
+  "Commencer KAVELYNT",
+  "Consulter la quête",
+  "Contenu du chapitre (facultatif)",
+  "Contenu du cours (facultatif)",
+  "Contenu du sous-point (facultatif)",
+  "CONTINUER",
+  "Cours importé et enregistré sur cet appareil.",
+  "Créer",
+  "Créer une feuille PDF à imprimer",
+  "Créer une matière",
+  "DÉFI PERSONNALISÉ",
+  "Développe cette matière en chapitres et sous-points",
+  "Donne un nom à cette matière.",
+  "Écris ta question…",
+  "Écris ta réponse ici…",
+  "En conversation libre, l’IA suit le sujet de discussion sans ramener automatiquement aux cours.",
+  "Enregistrer",
+  "ENTRAÎNEMENT",
+  "Ex. : Comptabilité générale",
+  "EXERCICE",
+  "Exercices",
+  "Explique ce que tu as fait ou réponds à la consigne…",
+  "Fermer",
+  "Fiche",
+  "Galerie",
+  "Générer",
+  "Générer un nouvel exercice",
+  "Genre (facultatif)",
+  "GUIDE DE DÉPART",
+  "IA",
+  "Importer un cours (PDF, TXT, MD)",
+  "Impossible d’enregistrer le guide. Réessaie.",
+  "Impossible de charger les documents. Réessaie plus tard.",
+  "Impossible de charger ton identité KAVELYNT. Vérifie ta connexion.",
+  "Imprimer",
+  "Kavelynt",
+  "KAVELYNT",
+  "KING",
+  "KING prépare ta feuille d’exercices…",
+  "KING prépare ta fiche de révision…",
+  "La roulette attribue un Gardien au hasard. Ton choix sera définitif.",
+  "Langue de l’application et de l’IA",
+  "LANGUE DE RÉPONSE",
+  "Le pseudo doit contenir de 3 à 24 caractères.",
+  "Limite atteinte : 3 générations de quêtes IA par semaine.",
+  "Limite atteinte : 5 chapitres maximum par matière.",
+  "Limite atteinte : 7 sous-points maximum par chapitre.",
+  "Mes documents",
+  "MES DOCUMENTS ENREGISTRÉS",
+  "Mes fiches et exercices enregistrés",
+  "MES MATIÈRES",
+  "MODE DE CONVERSATION",
+  "Modifier le pseudo",
+  "Mot de passe",
+  "Niveau de difficulté",
+  "Nom de l’assistant",
+  "Nom de la matière",
+  "Nom définitif",
+  "Nom du chapitre",
+  "Nom du sous-point",
+  "Nombre de questions",
+  "NOUVEAU RANG DÉBLOQUÉ",
+  "Nouvelle mascotte",
+  "PDF enregistré.",
+  "Personnalisé",
+  "Personnaliser l’assistant",
+  "Personnaliser la feuille PDF",
+  "Personnaliser mon assistant",
+  "Personnalité",
+  "Phénix • Dragon • Griffon",
+  "Photographier plusieurs pages",
+  "Photographier un cours et créer une matière",
+  "Pouvoir du fondateur • Mascotte",
+  "PROMOTION !",
+  "Pseudo (3 à 24 caractères)",
+  "QUEEN",
+  "Quête secrète",
+  "QUÊTES PERSONNALISÉES PAR IA",
+  "RANGS DU SYSTÈME",
+  "Rédige ta réponse…",
+  "Réessayer",
+  "Réponse validée et enregistrée. Tu ne peux recevoir les PR de cet exercice qu’une seule fois.",
+  "Retour",
+  "Réussis un exercice pour terminer cette mission.",
+  "Revoir le guide",
+  "Soumettre pour vérification",
+  "Supprimer",
+  "Supprimer ce document",
+  "Supprimer la sélection",
+  "Supprimer les documents ?",
+  "Supprimer les matières ?",
+  "Ta feuille PDF est prête",
+  "Télécharger PDF",
+  "Terminer",
+  "TON PARCOURS",
+  "TON RANG • TON ASCENSION",
+  "TON RANG ACTUEL",
+  "Ton travail porte ses fruits.",
+  "Tout voir",
+  "Vérifier",
+  "Vérifier ma réponse",
+  "Veux-tu photographier une autre page du même cours ?",
+  "{points} XP",
+  "{points} points de réussite",
+  "CHASSEUR DE RANG {rank}",
+  "Rang {rank}",
+  "{assistantName} • {assistantStyle}",
+  "{count} questions",
+  "Générations cette semaine : {count} / 3",
+  "{label} : +{points} PR",
+  "Mascotte : {mascot}",
+  "Mascotte modifiée : {mascot}",
+  "Ton Gardien est le {guardian}.",
+  "Page {count} ajoutée",
+  "{feature} : prévu dans une prochaine version.",
+  "Matière « {name} » créée et enregistrée.",
+];
+Map<String, String> _activeUiTranslations = {};
+
+String _replaceUiTemplate(String source, String template, Map<String, String> values) {
+  var translated = _activeUiTranslations[template];
+  if (translated == null) return source;
+  values.forEach((key, value) { translated = translated!.replaceAll('{$key}', value); });
+  return translated!;
+}
+
+String _uiText(String value) {
+  final direct = _activeUiTranslations[value];
+  if (direct != null) return direct;
+  Match? match = RegExp(r'^(\d+) XP$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, '{points} XP', {'points': match.group(1)!});
+  match = RegExp(r'^(\d+) points de réussite$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, '{points} points de réussite', {'points': match.group(1)!});
+  match = RegExp(r'^CHASSEUR DE RANG (.+)$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, 'CHASSEUR DE RANG {rank}', {'rank': match.group(1)!});
+  match = RegExp(r'^Rang (.+)$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, 'Rang {rank}', {'rank': match.group(1)!});
+  match = RegExp(r'^(.+) • (.+)$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, '{assistantName} • {assistantStyle}', {'assistantName': match.group(1)!, 'assistantStyle': match.group(2)!});
+  match = RegExp(r'^(\d+) questions$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, '{count} questions', {'count': match.group(1)!});
+  match = RegExp(r'^Générations cette semaine : (\d+) / 3$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, 'Générations cette semaine : {count} / 3', {'count': match.group(1)!});
+  match = RegExp(r'^(.+) : \+(\d+) PR$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, '{label} : +{points} PR', {'label': _uiText(match.group(1)!), 'points': match.group(2)!});
+  match = RegExp(r'^Mascotte : (.+)$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, 'Mascotte : {mascot}', {'mascot': match.group(1)!});
+  match = RegExp(r'^Mascotte modifiée : (.+)$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, 'Mascotte modifiée : {mascot}', {'mascot': match.group(1)!});
+  match = RegExp(r'^Ton Gardien est le (.+)\.$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, 'Ton Gardien est le {guardian}.', {'guardian': match.group(1)!});
+  match = RegExp(r'^Page (\d+) ajoutée$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, 'Page {count} ajoutée', {'count': match.group(1)!});
+  match = RegExp(r'^(.+) : prévu dans une prochaine version\.$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, '{feature} : prévu dans une prochaine version.', {'feature': match.group(1)!});
+  match = RegExp(r'^Matière « (.+) » créée et enregistrée\.$').firstMatch(value);
+  if (match != null) return _replaceUiTemplate(value, 'Matière « {name} » créée et enregistrée.', {'name': match.group(1)!});
+  return value;
+}
+
+class KText extends StatelessWidget {
+  const KText(
+    this.data, {
+    super.key,
+    this.style,
+    this.strutStyle,
+    this.textAlign,
+    this.textDirection,
+    this.locale,
+    this.softWrap,
+    this.overflow,
+    this.textScaleFactor,
+    this.maxLines,
+    this.semanticsLabel,
+    this.textWidthBasis,
+    this.textHeightBehavior,
+    this.selectionColor,
+    this.textScaler,
+  });
+
+  final String data;
+  final TextStyle? style;
+  final StrutStyle? strutStyle;
+  final TextAlign? textAlign;
+  final TextDirection? textDirection;
+  final Locale? locale;
+  final bool? softWrap;
+  final TextOverflow? overflow;
+  final double? textScaleFactor;
+  final int? maxLines;
+  final String? semanticsLabel;
+  final TextWidthBasis? textWidthBasis;
+  final TextHeightBehavior? textHeightBehavior;
+  final Color? selectionColor;
+  final TextScaler? textScaler;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    _uiText(data),
+    style: style,
+    strutStyle: strutStyle,
+    textAlign: textAlign,
+    textDirection: textDirection,
+    locale: locale,
+    softWrap: softWrap,
+    overflow: overflow,
+    textScaleFactor: textScaleFactor,
+    maxLines: maxLines,
+    semanticsLabel: semanticsLabel,
+    textWidthBasis: textWidthBasis,
+    textHeightBehavior: textHeightBehavior,
+    selectionColor: selectionColor,
+    textScaler: textScaler,
+  );
+}
+
+Locale _localeForLanguage(String language) {
+  const codes = {
+    'Français': 'fr', 'English': 'en', 'العربية': 'ar',
+    'Português': 'pt', 'Español': 'es', '日本語': 'ja',
+    'Deutsch': 'de', '한국어': 'ko', 'Русский': 'ru',
+    '中文': 'zh', 'Lietuvių': 'lt', 'Polski': 'pl',
+    'हिन्दी': 'hi', 'Ελληνικά': 'el', 'Türkçe': 'tr',
+    'Lingala': 'fr', 'Swahili': 'fr',
+  };
+  final code = codes[language] ?? 'fr';
+  final supported = GlobalMaterialLocalizations.delegate.isSupported(Locale(code));
+  return Locale(supported ? code : 'fr');
+}
 
 bool _hasPositiveAiVerdict(String output) {
   final matches = RegExp(
@@ -136,6 +412,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
       _loading = false;
     });
     _localDataLoaded = true;
+    if (_language != 'Français') _loadUiTranslations(_language);
     await prefs.setString('dailyQuestDate', todayKey);
     if (savedDailyDate != todayKey) await prefs.setBool('dailyQuestDone', false);
   }
@@ -143,6 +420,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
   Future<void> _syncCloudCourses() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || !_localDataLoaded || _cloudUid == user.uid) return;
+    _loadUiTranslations(_language);
     _cloudUid = user.uid;
     try {
       final ref = FirebaseFirestore.instance.collection('users').doc(user.uid).collection('appData').doc('main');
@@ -182,6 +460,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
             _completedQuestIds = cloudData['completedQuestIds'] is List ? (cloudData['completedQuestIds'] as List).map((e)=>e.toString()).toSet() : _completedQuestIds;
             _questCycle = cloudData['questCycle']?.toString() ?? _questCycle;
           });
+          if (_language != 'Français') await _loadUiTranslations(_language);
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString('courses', jsonEncode(_courses.map((c) => c.toJson()).toList()));
           await ref.set(_cloudState(), SetOptions(merge: true));
@@ -230,14 +509,14 @@ class _KavelyntAppState extends State<KavelyntApp> {
       debugPrint('Kavelynt archive cloud save failed; local copy kept: $error');
     }
   }
-  Future<String> _generateStudyContent({required String task, required Course course, String answer = '', String difficulty = 'Moyen'}) async {
+  Future<String> _generateStudyContent({required String task, required Course course, String answer = '', String difficulty = 'Moyen', int questionCount = 10, List<String> courseNames = const []}) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw Exception('Connecte-toi à ton compte Firebase.');
     if (course.content.trim().length < 20) throw Exception('Ajoute le contenu du cours avant de générer une fiche ou un exercice.');
     final token = await user.getIdToken(true);
     final response = await http.post(Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate'),
       headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
-      body: jsonEncode({'task': task, 'course': course.name, 'text': course.content, 'answer': answer, 'difficulty': difficulty, 'language': _language}),
+      body: jsonEncode({'task': task, 'course': course.name, 'text': course.content, 'answer': answer, 'difficulty': difficulty, 'questionCount': questionCount, 'courseNames': courseNames, 'language': _language}),
     ).timeout(const Duration(seconds: 100));
     Map<String, dynamic> data;
     try {
@@ -339,7 +618,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
     } else {
       _messengerKey.currentState?.showSnackBar(
         SnackBar(
-          content: Text('$label : +$points PR'),
+          content: KText('$label : +$points PR'),
           backgroundColor: const Color(0xFF126B91),
         ),
       );
@@ -359,6 +638,13 @@ class _KavelyntAppState extends State<KavelyntApp> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Kavelynt',
+      locale: _localeForLanguage(_language),
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('ar'), Locale('de'), Locale('en'), Locale('es'), Locale('fr'), Locale('hi'), Locale('ja'), Locale('ko'), Locale('pl'), Locale('pt'), Locale('ru'), Locale('tr'), Locale('zh')],
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: scheme,
@@ -400,6 +686,8 @@ class _KavelyntAppState extends State<KavelyntApp> {
                       onDeleteCourses: _deleteCourses,
                       onAddChapter: _addChapter,
                       onAddSubPoint: _addSubPoint,
+                      onToggleChapterComplete: _toggleChapterComplete,
+                      onToggleSubPointComplete: _toggleSubPointComplete,
                       onArchive: () => _navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => const StudyArtifactArchivePage())),
                     ),
                     _QuestsPage(
@@ -425,29 +713,29 @@ class _KavelyntAppState extends State<KavelyntApp> {
         ),
         floatingActionButton: _loading ? null : FloatingActionButton.extended(
           onPressed: () => _navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => AssistantChatPage(mode: _assistantIdentity, style: _assistantStyle, course: _courses.isNotEmpty ? _courses.first.name : '', courseContext: _courses.isNotEmpty ? _courses.first.content : '', assistantName: _assistantName, language: _language, conversationMode: _conversationMode))),
-          icon: const Icon(Icons.auto_awesome), label: const Text('IA'),
+          icon: const Icon(Icons.auto_awesome), label: const KText('IA'),
         ),
         bottomNavigationBar: _loading
             ? null
             : NavigationBar(
                 selectedIndex: _tab,
                 onDestinationSelected: _changeTab,
-                destinations: const [
+                destinations: [
                   NavigationDestination(
                     icon: Icon(Icons.grid_view_rounded),
-                    label: 'Système',
+                    label: _uiText('Système'),
                   ),
                   NavigationDestination(
                     icon: Icon(Icons.menu_book_rounded),
-                    label: 'Cours',
+                    label: _uiText('Cours'),
                   ),
                   NavigationDestination(
                     icon: Icon(Icons.assignment_turned_in_outlined),
-                    label: 'Quêtes',
+                    label: _uiText('Quêtes'),
                   ),
                   NavigationDestination(
                     icon: Icon(Icons.person_outline),
-                    label: 'Profil',
+                    label: _uiText('Profil'),
                   ),
                 ],
               ),
@@ -466,8 +754,71 @@ class _KavelyntAppState extends State<KavelyntApp> {
   }
 
   void _changeLanguage(String language) {
-    setState(() => _language = language);
+    setState(() {
+      _language = language;
+      _activeUiTranslations = {};
+    });
     _saveData();
+    _loadUiTranslations(language);
+  }
+
+  Future<void> _loadUiTranslations(String language) async {
+    if (language == 'Français') {
+      if (mounted) setState(() => _activeUiTranslations = {});
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final cacheKey = 'uiTranslations_$language';
+    final cached = prefs.getString(cacheKey);
+    if (cached != null) {
+      try {
+        final decoded = jsonDecode(cached);
+        if (decoded is Map) {
+          final map = decoded.map((key, value) => MapEntry(key.toString(), value.toString()));
+          if (map.length >= _uiTranslationCatalog.length * 0.9) {
+            if (mounted && _language == language) setState(() => _activeUiTranslations = Map<String, String>.from(map));
+            return;
+          }
+        }
+      } catch (_) {}
+    }
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      final token = await user.getIdToken(true);
+      final response = await http.post(
+        Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/translate-ui'),
+        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
+        body: jsonEncode({'language': language, 'strings': _uiTranslationCatalog}),
+      ).timeout(const Duration(seconds: 110));
+      Map<String, dynamic> data;
+      try {
+        final decoded = jsonDecode(response.body);
+        data = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+      } catch (_) {
+        throw Exception('Réponse de traduction illisible.');
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception(data['error']?.toString() ?? 'Service de traduction indisponible.');
+      }
+      final translated = data['translations'];
+      if (translated is! List || translated.length != _uiTranslationCatalog.length) {
+        throw Exception('Le catalogue de traduction est incomplet.');
+      }
+      final map = <String, String>{};
+      for (var i = 0; i < _uiTranslationCatalog.length; i++) {
+        final value = translated[i]?.toString().trim() ?? '';
+        if (value.isEmpty) throw Exception('Une traduction est manquante.');
+        map[_uiTranslationCatalog[i]] = value;
+      }
+      await prefs.setString(cacheKey, jsonEncode(map));
+      if (mounted && _language == language) setState(() => _activeUiTranslations = map);
+    } catch (error) {
+      debugPrint('Kavelynt UI translation failed: $error');
+      if (mounted && _language == language) {
+        _messengerKey.currentState?.showSnackBar(SnackBar(content: KText('Traduction de l’interface impossible pour le moment : $error')));
+      }
+    }
   }
 
   void _changeAssistant(String identity, String style, [String? customName]) {
@@ -498,24 +849,25 @@ class _KavelyntAppState extends State<KavelyntApp> {
       _questGenerationsThisWeek = 0;
     }
     if (_questGenerationsThisWeek >= 3) {
-      _messengerKey.currentState?.showSnackBar(const SnackBar(content: Text('Limite atteinte : 3 générations de quêtes IA par semaine.')));
+      _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('Limite atteinte : 3 générations de quêtes IA par semaine.')));
       await _saveData();
       return;
     }
-    final source = _courses
-        .where((course) => course.content.trim().length >= 20)
-        .map((course) => 'MATIÈRE: ${course.name}\n${course.content}')
-        .join('\n\n')
+    final eligibleCourses = _courses.where((course) => course.content.trim().length >= 20).toList();
+    final source = eligibleCourses
+        .map((course) => 'MATIÈRE EXACTE: ${course.name}\nCONTENU DU COURS:\n${course.content}')
+        .join('\n\n---\n\n')
         .trim();
     if (source.length < 20) {
-      _messengerKey.currentState?.showSnackBar(const SnackBar(content: Text('Ajoute le contenu de tes cours pour générer des quêtes.')));
+      _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('Ajoute le contenu de tes cours pour générer des quêtes.')));
       return;
     }
     setState(() => _questsLoading = true);
     try {
       final raw = await _generateStudyContent(
         task: 'quests',
-        course: Course(name: 'Toutes les matières', detail: 'Quêtes Kavelynt', icon: Icons.assignment, content: source),
+        course: Course(name: 'Quêtes liées aux matières', detail: 'Quêtes Kavelynt', icon: Icons.assignment, content: source),
+        courseNames: eligibleCourses.map((course) => course.name).toList(),
       );
       final cleaned = raw.replaceFirst(RegExp(r'^\s*\x60\x60\x60(?:json)?\s*'), '').replaceFirst(RegExp(r'\s*\x60\x60\x60\s*$'), '').trim();
       final decoded = jsonDecode(cleaned);
@@ -526,11 +878,14 @@ class _KavelyntAppState extends State<KavelyntApp> {
       for (final quest in quests.whereType<Map>()) {
         final title = quest['title']?.toString() ?? 'Mission Kavelynt';
         final parsedReward = int.tryParse(quest['reward']?.toString() ?? '') ?? 5;
+        final requestedCourse = quest['course']?.toString().trim() ?? '';
+        final matchingCourse = eligibleCourses.where((item) => item.name.trim().toLowerCase() == requestedCourse.toLowerCase());
+        if (matchingCourse.isEmpty) continue;
         items.add({
           'id': 'quest-$generationId-${items.length}',
           'title': title,
           'description': quest['description']?.toString() ?? '',
-          'course': quest['course']?.toString() ?? 'Toutes matières',
+          'course': matchingCourse.first.name,
           'type': quest['type']?.toString() ?? 'Principale',
           'reward': parsedReward.clamp(1, 20).toString(),
         });
@@ -546,7 +901,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
       });
       await _saveData();
     } catch (error) {
-      if (mounted) _messengerKey.currentState?.showSnackBar(SnackBar(content: Text('Quêtes IA : $error')));
+      if (mounted) _messengerKey.currentState?.showSnackBar(SnackBar(content: KText('Quêtes IA : $error')));
     } finally {
       if (mounted) setState(() => _questsLoading = false);
     }
@@ -570,27 +925,26 @@ class _KavelyntAppState extends State<KavelyntApp> {
       context: _navigatorKey.currentContext!,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text(quest['title'] ?? 'Quête IA'),
+          title: KText(quest['title'] ?? 'Quête IA'),
           content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(quest['description'] ?? ''),
+            KText(quest['description'] ?? ''),
             const SizedBox(height: 10),
-            Text('Matière : ${quest['course'] ?? 'Cours'}', style: const TextStyle(color: systemBlue)),
+            KText('Matière : ${quest['course'] ?? 'Cours'}', style: const TextStyle(color: systemBlue)),
             const SizedBox(height: 12),
-            TextField(controller: answerController, maxLines: 5, enabled: !checking, onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(border: OutlineInputBorder(), hintText: 'Explique ce que tu as fait ou réponds à la consigne…')),
-            if (feedback.isNotEmpty) ...[const SizedBox(height: 10), Text(feedback, style: const TextStyle(color: Colors.orangeAccent))],
+            TextField(controller: answerController, maxLines: 5, enabled: !checking, onChanged: (_) => setDialogState(() {}), decoration: InputDecoration(border: OutlineInputBorder(), hintText: _uiText('Explique ce que tu as fait ou réponds à la consigne…'))),
+            if (feedback.isNotEmpty) ...[const SizedBox(height: 10), KText(feedback, style: const TextStyle(color: Colors.orangeAccent))],
             if (checking) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator()),
           ])),
           actions: [
-            TextButton(onPressed: checking ? null : () => Navigator.pop(dialogContext), child: const Text('Fermer')),
+            TextButton(onPressed: checking ? null : () => Navigator.pop(dialogContext), child: const KText('Fermer')),
             FilledButton(
               onPressed: checking || answerController.text.trim().length < 12 ? null : () async {
                 setDialogState(() { checking = true; feedback = 'KING vérifie ta réalisation…'; });
                 try {
-                  final courseName = (quest['course'] ?? '').toLowerCase();
-                  final matching = _courses.where((c) => c.name.toLowerCase() == courseName && c.content.trim().length >= 20);
-                  final available = _courses.where((c) => c.content.trim().length >= 20).toList();
-                  if (available.isEmpty) throw Exception('Ajoute le contenu du cours avant de faire vérifier cette quête.');
-                  final course = matching.isNotEmpty ? matching.first : available.first;
+                  final courseName = (quest['course'] ?? '').trim().toLowerCase();
+                  final matching = _courses.where((c) => c.name.trim().toLowerCase() == courseName && c.content.trim().length >= 20);
+                  if (matching.isEmpty) throw Exception('Cette quête ne correspond à aucune matière enregistrée. Génère de nouvelles quêtes.');
+                  final course = matching.first;
                   final verdict = await _generateStudyContent(
                     task: 'quest_validation',
                     course: course,
@@ -611,7 +965,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
                   setDialogState(() { checking = false; feedback = 'Validation impossible : $error'; });
                 }
               },
-              child: const Text('Soumettre pour vérification'),
+              child: const KText('Soumettre pour vérification'),
             ),
           ],
         ),
@@ -644,7 +998,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
       _completedSecretCourseNames.removeAll(names);
     });
     await _saveData();
-    if (mounted) _messengerKey.currentState?.showSnackBar(SnackBar(content: Text('${names.length} matière(s) supprimée(s).')));
+    if (mounted) _messengerKey.currentState?.showSnackBar(SnackBar(content: KText('${names.length} matière(s) supprimée(s).')));
   }
 
 
@@ -654,26 +1008,26 @@ class _KavelyntAppState extends State<KavelyntApp> {
     showDialog(
       context: _navigatorKey.currentContext!,
       builder: (ctx) => AlertDialog(
-        title: const Text('Créer une matière'),
+        title: const KText('Créer une matière'),
         content: SizedBox(width: double.maxFinite, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: nameController, autofocus: true, decoration: const InputDecoration(labelText: 'Nom de la matière', hintText: 'Ex. : Comptabilité générale')),
+          TextField(controller: nameController, autofocus: true, decoration: InputDecoration(labelText: _uiText('Nom de la matière'), hintText: _uiText('Ex. : Comptabilité générale'))),
           const SizedBox(height: 12),
-          TextField(controller: contentController, minLines: 3, maxLines: 7, decoration: const InputDecoration(labelText: 'Contenu du cours (facultatif)', hintText: 'Colle ici ton cours pour permettre à KING de créer des fiches et exercices IA.', border: OutlineInputBorder())),
+          TextField(controller: contentController, minLines: 3, maxLines: 7, decoration: InputDecoration(labelText: _uiText('Contenu du cours (facultatif)'), hintText: _uiText('Colle ici ton cours pour permettre à KING de créer des fiches et exercices IA.'), border: OutlineInputBorder())),
         ]))),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const KText('Annuler')),
           FilledButton(
             onPressed: () async {
               final name = nameController.text.trim();              if (name.isEmpty) {
                 ScaffoldMessenger.of(ctx).showSnackBar(
-                  const SnackBar(content: Text('Donne un nom à cette matière.')),
+                  const SnackBar(content: KText('Donne un nom à cette matière.')),
                 );
                 return;
               }
               final normalized = name.toLowerCase();
               if (_courses.any((course) => course.name.trim().toLowerCase() == normalized)) {
                 ScaffoldMessenger.of(ctx).showSnackBar(
-                  const SnackBar(content: Text('Cette matière existe déjà.')),
+                  const SnackBar(content: KText('Cette matière existe déjà.')),
                 );
                 return;
               }
@@ -692,18 +1046,18 @@ class _KavelyntAppState extends State<KavelyntApp> {
                 await _saveData();
                 if (mounted) {
                   _messengerKey.currentState!.showSnackBar(
-                    SnackBar(content: Text('Matière « $name » créée et enregistrée.')),
+                    SnackBar(content: KText('Matière « $name » créée et enregistrée.')),
                   );
                 }
               } catch (error) {
                 if (mounted) {
                   _messengerKey.currentState!.showSnackBar(
-                    SnackBar(content: Text('Matière créée sur cet appareil ; synchronisation à réessayer : $error')),
+                    SnackBar(content: KText('Matière créée sur cet appareil ; synchronisation à réessayer : $error')),
                   );
                 }
               }
             },
-            child: const Text('Créer'),
+            child: const KText('Créer'),
           ),
         ],
       ),
@@ -711,98 +1065,211 @@ class _KavelyntAppState extends State<KavelyntApp> {
   }
   Future<void> _takeCoursePhoto() async {
     try {
-      final photo = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 82, maxWidth: 2200);
-      if (photo == null) return;
-      final bytes = await photo.readAsBytes();
-      if (bytes.isEmpty || bytes.length > 8 * 1024 * 1024) {
-        throw Exception('La photo doit faire moins de 8 Mo. Reprends-la avec une résolution plus faible.');
+      final source = await showModalBottomSheet<ImageSource>(
+        context: _navigatorKey.currentContext!,
+        builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.photo_library_outlined), title: const KText('Choisir plusieurs photos dans la galerie'), onTap: () => Navigator.pop(ctx, ImageSource.gallery)),
+          ListTile(leading: const Icon(Icons.camera_alt_outlined), title: const KText('Photographier plusieurs pages'), onTap: () => Navigator.pop(ctx, ImageSource.camera)),
+        ])),
+      );
+      if (source == null) return;
+      final picker = ImagePicker();
+      final List<XFile> photos = [];
+      if (source == ImageSource.gallery) {
+        photos.addAll(await picker.pickMultiImage(imageQuality: 82, maxWidth: 2200));
+      } else {
+        while (photos.length < 12) {
+          final photo = await picker.pickImage(source: ImageSource.camera, imageQuality: 82, maxWidth: 2200);
+          if (photo == null) break;
+          photos.add(photo);
+          if (photos.length >= 12) break;
+          final addAnother = await showDialog<bool>(
+            context: _navigatorKey.currentContext!,
+            builder: (ctx) => AlertDialog(
+              title: KText('Page ${photos.length} ajoutée'),
+              content: const KText('Veux-tu photographier une autre page du même cours ?'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const KText('Terminer')),
+                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const KText('Ajouter une page')),
+              ],
+            ),
+          );
+          if (addAnother != true) break;
+        }
       }
+      if (photos.isEmpty) return;
+      if (photos.length > 12) throw Exception('Sélectionne au maximum 12 pages à la fois.');
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) throw Exception('Connecte-toi à ton compte Firebase.');
       final token = await user.getIdToken(true);
-      final response = await http.post(
-        Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate'),
-        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
-        body: jsonEncode({'task': 'extract_course', 'course': 'Cours photographié', 'imageBase64': base64Encode(bytes), 'mimeType': photo.mimeType ?? 'image/jpeg'}),
-      ).timeout(const Duration(seconds: 100));
-      final decoded = jsonDecode(response.body);
-      final data = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw Exception(data['error']?.toString() ?? 'Extraction impossible (HTTP ${response.statusCode}).');
+      final extractedPages = <String>[];
+      String title = 'Cours photographié';
+      for (var index = 0; index < photos.length; index++) {
+        final photo = photos[index];
+        final bytes = await photo.readAsBytes();
+        if (bytes.isEmpty || bytes.length > 8 * 1024 * 1024) {
+          throw Exception('La photo ${index + 1} doit faire moins de 8 Mo. Réduis sa résolution puis réessaie.');
+        }
+        final response = await http.post(
+          Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate'),
+          headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
+          body: jsonEncode({'task': 'extract_course', 'course': 'Cours photographié', 'imageBase64': base64Encode(bytes), 'mimeType': photo.mimeType ?? 'image/jpeg'}),
+        ).timeout(const Duration(seconds: 100));
+        Map<String, dynamic> data;
+        try {
+          final decoded = jsonDecode(response.body);
+          data = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+        } catch (_) {
+          throw Exception('La page ${index + 1} a renvoyé une réponse illisible.');
+        }
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          throw Exception(data['error']?.toString() ?? 'Extraction de la page ${index + 1} impossible (HTTP ${response.statusCode}).');
+        }
+        final extracted = data['content']?.toString().trim() ?? '';
+        if (extracted.length < 20) throw Exception('La page ${index + 1} est trop floue ou illisible. Reprends-la avec une bonne lumière.');
+        final lines = extracted.split('\n');
+        if (index == 0) {
+          final firstLine = lines.isNotEmpty ? lines.first.trim() : '';
+          if (firstLine.toUpperCase().startsWith('TITRE:')) title = firstLine.substring(6).trim();
+          extractedPages.add(index == 0 && title != 'Cours photographié' ? lines.skip(1).join('\n').trim() : extracted);
+        } else {
+          extractedPages.add('PAGE ${index + 1}\n$extracted');
+        }
       }
-      final extracted = data['content']?.toString().trim() ?? '';
-      if (extracted.length < 30) throw Exception('Le texte de la photo est trop court ou illisible. Reprends la photo avec une bonne lumière.');
-      final extractedLines = extracted.split('\n');
-      final titleLine = extractedLines.isNotEmpty ? extractedLines.first.trim() : '';
-      final title = titleLine.toUpperCase().startsWith('TITRE:')
-          ? titleLine.substring(6).trim()
-          : 'Cours photographié';
-      final content = title == 'Cours photographié' ? extracted : extractedLines.skip(1).join('\n').trim();
+      if (title.trim().isEmpty) title = 'Cours photographié';
       if (_courses.any((c) => c.name.trim().toLowerCase() == title.toLowerCase())) {
         throw Exception('Une matière portant ce nom existe déjà.');
       }
-      final course = Course(name: title, detail: 'Cours photographié • ${content.length} caractères', icon: Icons.camera_alt_outlined, content: content.isEmpty ? extracted : content);
+      final content = extractedPages.where((page) => page.trim().isNotEmpty).join('\n\n');
+      if (content.length < 30) throw Exception('Le texte extrait est trop court pour créer une matière.');
+      final course = Course(name: title, detail: '${photos.length} page(s) photographiée(s) • ${content.length} caractères', icon: Icons.camera_alt_outlined, content: content);
       setState(() => _courses.add(course));
       await _saveData();
       if (!mounted) return;
-      _messengerKey.currentState?.showSnackBar(SnackBar(content: Text('Matière « $title » créée à partir de la photo.')));
+      _messengerKey.currentState?.showSnackBar(SnackBar(content: KText('Matière « $title » créée à partir de ${photos.length} page(s).')));
       _showSummary(course);
     } catch (error) {
       if (!mounted) return;
-      _messengerKey.currentState?.showSnackBar(SnackBar(content: Text('Photo du cours impossible : $error')));
+      _messengerKey.currentState?.showSnackBar(SnackBar(content: KText('Import des photos impossible : $error')));
     }
   }
 
   Future<void> _generateExerciseWorksheet(Course course) async {
     if (course.content.trim().length < 20) {
-      _messengerKey.currentState?.showSnackBar(const SnackBar(content: Text('Ajoute le contenu du cours avant de créer une feuille d’exercices.')));
+      _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('Ajoute le contenu du cours avant de créer une feuille d’exercices.')));
       return;
     }
-    showDialog(context: _navigatorKey.currentContext!, barrierDismissible: false, builder: (_) => const AlertDialog(content: Row(children: [CircularProgressIndicator(), SizedBox(width: 14), Expanded(child: Text('KING prépare ta feuille d’exercices…'))])));
+    String difficulty = 'Moyen';
+    int questionCount = 10;
+    final options = await showDialog<bool>(
+      context: _navigatorKey.currentContext!,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
+        title: const KText('Personnaliser la feuille PDF'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButtonFormField<String>(
+            value: difficulty,
+            decoration: InputDecoration(labelText: _uiText('Niveau de difficulté')),
+            items: const ['Facile', 'Moyen', 'Difficile', 'Progressif'].map((v) => DropdownMenuItem(value: v, child: KText(v))).toList(),
+            onChanged: (v) { if (v != null) setDialogState(() => difficulty = v); },
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<int>(
+            value: questionCount,
+            decoration: InputDecoration(labelText: _uiText('Nombre de questions')),
+            items: const [5, 10, 15, 20].map((v) => DropdownMenuItem(value: v, child: KText('$v questions'))).toList(),
+            onChanged: (v) { if (v != null) setDialogState(() => questionCount = v); },
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const KText('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const KText('Générer')),
+        ],
+      )),
+    );
+    if (options != true) return;
+    showDialog(context: _navigatorKey.currentContext!, barrierDismissible: false, builder: (_) => const AlertDialog(content: Row(children: [CircularProgressIndicator(), SizedBox(width: 14), Expanded(child: KText('KING prépare ta feuille d’exercices…'))])));
     try {
-      final content = await _generateStudyContent(task: 'worksheet', course: course, difficulty: 'Progressif');
+      final content = await _generateStudyContent(task: 'worksheet', course: course, difficulty: difficulty, questionCount: questionCount);
       try { await _saveStudyArtifact('worksheet', course, content); } catch (e) { debugPrint('Worksheet archive failed: $e'); }
       if (!mounted) return;
       _navigatorKey.currentState?.pop();
       final document = PdfDocument();
       try {
         final page = document.pages.add();
-        final printable = 'Kavelynt • ${course.name}\nFEUILLE D’EXERCICES\n\n$content\n\nNom : __________________________    Date : ______________';
+        final printable = 'Kavelynt • ${course.name}\nFEUILLE D’EXERCICES\nDifficulté : $difficulty • $questionCount questions\n\n$content\n\nNom : __________________________    Date : ______________';
         PdfTextElement(text: printable, font: PdfStandardFont(PdfFontFamily.helvetica, 11)).draw(
           page: page,
           bounds: Rect.fromLTWH(36, 36, page.getClientSize().width - 72, page.getClientSize().height - 72),
           format: PdfLayoutFormat(layoutType: PdfLayoutType.paginate),
         );
         final bytes = Uint8List.fromList(await document.save());
-        await Printing.layoutPdf(name: 'Kavelynt-exercices.pdf', onLayout: (_) async => bytes);
+        final safeName = course.name.replaceAll(RegExp(r'[^a-zA-Z0-9_-]+'), '_');
+        if (!mounted) return;
+        showDialog<void>(
+          context: _navigatorKey.currentContext!,
+          builder: (ctx) => AlertDialog(
+            title: const KText('Ta feuille PDF est prête'),
+            content: KText('$questionCount questions • $difficulty\nTu peux enregistrer le PDF sur ton appareil ou l’imprimer.'),
+            actions: [
+              TextButton(onPressed: () async {
+                try {
+                  await FileSaver.instance.saveAs(name: 'Kavelynt-$safeName', bytes: bytes, ext: 'pdf', mimeType: MimeType.pdf);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('PDF enregistré.')));
+                } catch (error) {
+                  if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: KText('Téléchargement impossible : $error')));
+                }
+              }, child: const KText('Télécharger PDF')),
+              FilledButton(onPressed: () async {
+                Navigator.pop(ctx);
+                await Printing.layoutPdf(name: 'Kavelynt-$safeName.pdf', onLayout: (_) async => bytes);
+              }, child: const KText('Imprimer')),
+            ],
+          ),
+        );
       } finally {
         document.dispose();
       }
     } catch (error) {
       if (!mounted) return;
       _navigatorKey.currentState?.pop();
-      _messengerKey.currentState?.showSnackBar(SnackBar(content: Text('Feuille d’exercices impossible : $error')));
+      _messengerKey.currentState?.showSnackBar(SnackBar(content: KText('Feuille d’exercices impossible : $error')));
     }
   }
 
+  void _toggleChapterComplete(Course course, StudyChapter chapter) {
+    setState(() {
+      chapter.completed = !chapter.completed;
+      for (final point in chapter.subPoints) { point.completed = chapter.completed; }
+    });
+    _saveData();
+  }
+
+  void _toggleSubPointComplete(Course course, StudyChapter chapter, StudySubPoint point) {
+    setState(() {
+      point.completed = !point.completed;
+      chapter.completed = chapter.subPoints.isNotEmpty && chapter.subPoints.every((item) => item.completed);
+    });
+    _saveData();
+  }
 
   Future<void> _addChapter(Course course) async {
     if (course.chapters.length >= 5) {
-      _messengerKey.currentState?.showSnackBar(const SnackBar(content: Text('Limite atteinte : 5 chapitres maximum par matière.')));
+      _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('Limite atteinte : 5 chapitres maximum par matière.')));
       return;
     }
     final name = TextEditingController();
     final content = TextEditingController();
     final result = await showDialog<bool>(context: _navigatorKey.currentContext!, builder: (ctx) => AlertDialog(
-      title: Text('Ajouter un chapitre • ${course.name}'),
+      title: KText('Ajouter un chapitre • ${course.name}'),
       content: SizedBox(width: double.maxFinite, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: name, decoration: const InputDecoration(labelText: 'Nom du chapitre')),
+        TextField(controller: name, decoration: InputDecoration(labelText: _uiText('Nom du chapitre'))),
         const SizedBox(height: 10),
-        TextField(controller: content, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: 'Contenu du chapitre (facultatif)')),
+        TextField(controller: content, minLines: 2, maxLines: 5, decoration: InputDecoration(labelText: _uiText('Contenu du chapitre (facultatif)'))),
       ])),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ajouter')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const KText('Annuler')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const KText('Ajouter')),
       ],
     ));
     if (result == true && name.text.trim().isNotEmpty) {
@@ -814,21 +1281,21 @@ class _KavelyntAppState extends State<KavelyntApp> {
 
   Future<void> _addSubPoint(Course course, StudyChapter chapter) async {
     if (chapter.subPoints.length >= 7) {
-      _messengerKey.currentState?.showSnackBar(const SnackBar(content: Text('Limite atteinte : 7 sous-points maximum par chapitre.')));
+      _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('Limite atteinte : 7 sous-points maximum par chapitre.')));
       return;
     }
     final name = TextEditingController();
     final content = TextEditingController();
     final result = await showDialog<bool>(context: _navigatorKey.currentContext!, builder: (ctx) => AlertDialog(
-      title: Text('Ajouter un sous-point • ${chapter.name}'),
+      title: KText('Ajouter un sous-point • ${chapter.name}'),
       content: SizedBox(width: double.maxFinite, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: name, decoration: const InputDecoration(labelText: 'Nom du sous-point')),
+        TextField(controller: name, decoration: InputDecoration(labelText: _uiText('Nom du sous-point'))),
         const SizedBox(height: 10),
-        TextField(controller: content, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: 'Contenu du sous-point (facultatif)')),
+        TextField(controller: content, minLines: 2, maxLines: 5, decoration: InputDecoration(labelText: _uiText('Contenu du sous-point (facultatif)'))),
       ])),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ajouter')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const KText('Annuler')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const KText('Ajouter')),
       ],
     ));
     if (result == true && name.text.trim().isNotEmpty) {
@@ -874,11 +1341,11 @@ class _KavelyntAppState extends State<KavelyntApp> {
       setState(() => _courses.add(course));
       await _saveData();
       if (!mounted) return;
-      _messengerKey.currentState!.showSnackBar(const SnackBar(content: Text('Cours importé et enregistré sur cet appareil.')));
+      _messengerKey.currentState!.showSnackBar(const SnackBar(content: KText('Cours importé et enregistré sur cet appareil.')));
       _showSummary(course);
     } catch (error) {
       if (!mounted) return;
-      _messengerKey.currentState!.showSnackBar(SnackBar(content: Text('Import impossible : $error')));
+      _messengerKey.currentState!.showSnackBar(SnackBar(content: KText('Import impossible : $error')));
     }
   }
 
@@ -887,7 +1354,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
       _comingSoon(_navigatorKey.currentContext!, 'Ajoute le contenu de cette matière avec Importer un cours pour créer une fiche IA.');
       return;
     }
-    showDialog(context: _navigatorKey.currentContext!, barrierDismissible: false, builder: (ctx) => const AlertDialog(content: Row(children: [CircularProgressIndicator(), SizedBox(width: 16), Expanded(child: Text('KING prépare ta fiche de révision…'))])));
+    showDialog(context: _navigatorKey.currentContext!, barrierDismissible: false, builder: (ctx) => const AlertDialog(content: Row(children: [CircularProgressIndicator(), SizedBox(width: 16), Expanded(child: KText('KING prépare ta fiche de révision…'))])));
     try {
       final generated = await _generateStudyContent(task: 'revision', course: course);
       // L'affichage ne dépend pas des règles Firestore : conserver la fiche même
@@ -896,11 +1363,11 @@ class _KavelyntAppState extends State<KavelyntApp> {
       catch (saveError) { debugPrint('Kavelynt fiche non archivée : $saveError'); }
       if (!mounted) return;
       _navigatorKey.currentState?.pop();
-      showDialog(context: _navigatorKey.currentContext!, builder: (ctx) => AlertDialog(title: Text('Fiche IA • ${course.name}'), content: SizedBox(width: double.maxFinite, child: SingleChildScrollView(child: SelectableText(generated))), actions: [TextButton(onPressed: () { Navigator.pop(ctx); _navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => const StudyArtifactArchivePage())); }, child: const Text('Mes documents')), TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fermer'))]));
+      showDialog(context: _navigatorKey.currentContext!, builder: (ctx) => AlertDialog(title: KText('Fiche IA • ${course.name}'), content: SizedBox(width: double.maxFinite, child: SingleChildScrollView(child: SelectableText(generated))), actions: [TextButton(onPressed: () { Navigator.pop(ctx); _navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => const StudyArtifactArchivePage())); }, child: const KText('Mes documents')), TextButton(onPressed: () => Navigator.pop(ctx), child: const KText('Fermer'))]));
     } catch (error) {
       if (!mounted) return;
       _navigatorKey.currentState?.pop();
-      _messengerKey.currentState!.showSnackBar(SnackBar(content: Text('Création de fiche impossible : $error')));
+      _messengerKey.currentState!.showSnackBar(SnackBar(content: KText('Création de fiche impossible : $error')));
     }
   }
   void _openExercise(Course course) {
@@ -932,24 +1399,26 @@ class _KavelyntAppState extends State<KavelyntApp> {
 
 
 class StudySubPoint {
-  StudySubPoint({required this.name, this.content = '', this.revisionSheetsCreated = 0, List<String>? photoUrls})
+  StudySubPoint({required this.name, this.content = '', this.revisionSheetsCreated = 0, this.completed = false, List<String>? photoUrls})
       : photoUrls = photoUrls ?? [];
   final String name;
   final String content;
   int revisionSheetsCreated;
+  bool completed;
   final List<String> photoUrls;
-  Map<String, dynamic> toJson() => {'name': name, 'content': content, 'revisionSheetsCreated': revisionSheetsCreated, 'photoUrls': photoUrls};
+  Map<String, dynamic> toJson() => {'name': name, 'content': content, 'revisionSheetsCreated': revisionSheetsCreated, 'completed': completed, 'photoUrls': photoUrls};
   factory StudySubPoint.fromJson(Map<String, dynamic> json) => StudySubPoint(
     name: json['name']?.toString() ?? 'Sous-point',
     content: json['content']?.toString() ?? '',
     revisionSheetsCreated: (json['revisionSheetsCreated'] as num?)?.toInt() ?? 0,
+    completed: json['completed'] as bool? ?? false,
     photoUrls: (json['photoUrls'] as List?)?.map((e) => e.toString()).toList(),
   );
 }
 
 class StudyChapter {
   StudyChapter({required this.name, this.content = '', List<StudySubPoint>? subPoints,
-    this.revisionSheetsCreated = 0, this.exerciseGenerations = 0, this.pdfDownloads = 0, List<String>? photoUrls})
+    this.revisionSheetsCreated = 0, this.exerciseGenerations = 0, this.pdfDownloads = 0, this.completed = false, List<String>? photoUrls})
       : subPoints = subPoints ?? [], photoUrls = photoUrls ?? [];
   final String name;
   final String content;
@@ -957,11 +1426,13 @@ class StudyChapter {
   int revisionSheetsCreated;
   int exerciseGenerations;
   int pdfDownloads;
+  bool completed;
+  double get progress => subPoints.isEmpty ? (completed ? 1.0 : 0.0) : subPoints.where((point) => point.completed).length / subPoints.length;
   final List<String> photoUrls;
   Map<String, dynamic> toJson() => {
     'name': name, 'content': content, 'subPoints': subPoints.map((e) => e.toJson()).toList(),
     'revisionSheetsCreated': revisionSheetsCreated, 'exerciseGenerations': exerciseGenerations,
-    'pdfDownloads': pdfDownloads, 'photoUrls': photoUrls,
+    'pdfDownloads': pdfDownloads, 'completed': completed, 'photoUrls': photoUrls,
   };
   factory StudyChapter.fromJson(Map<String, dynamic> json) => StudyChapter(
     name: json['name']?.toString() ?? 'Chapitre',
@@ -970,6 +1441,7 @@ class StudyChapter {
     revisionSheetsCreated: (json['revisionSheetsCreated'] as num?)?.toInt() ?? 0,
     exerciseGenerations: (json['exerciseGenerations'] as num?)?.toInt() ?? 0,
     pdfDownloads: (json['pdfDownloads'] as num?)?.toInt() ?? 0,
+    completed: json['completed'] as bool? ?? false,
     photoUrls: (json['photoUrls'] as List?)?.map((e) => e.toString()).toList(),
   );
 }
@@ -983,6 +1455,7 @@ class Course {
   final IconData icon;
   final String content;
   final List<StudyChapter> chapters;
+  double get progress => chapters.isEmpty ? 0.0 : chapters.map((chapter) => chapter.progress).fold<double>(0.0, (sum, value) => sum + value) / chapters.length;
 
   Map<String, dynamic> toJson() => {
     'name': name, 'detail': detail, 'iconCodePoint': icon.codePoint,
@@ -999,6 +1472,22 @@ class Course {
       fontFamily: json['fontFamily'] as String? ?? 'MaterialIcons',
       fontPackage: json['fontPackage'] as String?),
   );
+}
+
+class _ProgressTreeIcon extends StatelessWidget {
+  const _ProgressTreeIcon({required this.icon, required this.progress});
+  final IconData icon;
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = progress.clamp(0.0, 1.0).toDouble();
+    final percent = (value * 100).round();
+    return SizedBox(width: 48, height: 48, child: Stack(alignment: Alignment.center, children: [
+      SizedBox.expand(child: CircularProgressIndicator(value: value, strokeWidth: 3, backgroundColor: Colors.white12, valueColor: const AlwaysStoppedAnimation<Color>(systemBlue))),
+      Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 17, color: kavelyntGold), KText('${percent}%', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900))]),
+    ]));
+  }
 }
 
 class _RankPromotionDialog extends StatefulWidget {
@@ -1077,11 +1566,11 @@ class _RankPromotionDialogState extends State<_RankPromotionDialog>
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Text('PROMOTION !', style: TextStyle(color: _accent, fontSize: 17, fontWeight: FontWeight.w900, letterSpacing: 3)),
+                  KText('PROMOTION !', style: TextStyle(color: _accent, fontSize: 17, fontWeight: FontWeight.w900, letterSpacing: 3)),
                   const SizedBox(height: 8),
-                  const Text('NOUVEAU RANG DÉBLOQUÉ', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 12, letterSpacing: 1.4, fontWeight: FontWeight.bold)),
+                  const KText('NOUVEAU RANG DÉBLOQUÉ', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 12, letterSpacing: 1.4, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 18),
-                  Text(
+                  KText(
                     widget.rank,
                     style: TextStyle(
                       color: Colors.white,
@@ -1093,16 +1582,16 @@ class _RankPromotionDialogState extends State<_RankPromotionDialog>
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Text('Rang ${widget.previousRank}  →  ${widget.rank}', style: const TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w600)),
+                  KText('Rang ${widget.previousRank}  →  ${widget.rank}', style: const TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 22),
-                  Text('Ton travail porte ses fruits.', textAlign: TextAlign.center, style: TextStyle(color: _accent, fontSize: 15, fontWeight: FontWeight.bold)),
+                  KText('Ton travail porte ses fruits.', textAlign: TextAlign.center, style: TextStyle(color: _accent, fontSize: 15, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 24),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
                       style: FilledButton.styleFrom(backgroundColor: _accent, foregroundColor: const Color(0xFF071321), padding: const EdgeInsets.symmetric(vertical: 14)),
                       onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('CONTINUER', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
+                      child: const KText('CONTINUER', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
                     ),
                   ),
                 ],
@@ -1136,7 +1625,7 @@ class _Dashboard extends StatelessWidget {
           Row(children:[
             Container(width:48,height:48,decoration:BoxDecoration(borderRadius:BorderRadius.circular(15),gradient:const LinearGradient(colors:[Color(0xFF4A00C8),Color(0xFFB000FF)]),boxShadow:[BoxShadow(color:kavelyntPurple.withOpacity(.5),blurRadius:20)]),child:const Icon(Icons.auto_awesome,color:Colors.white,size:29)),
             const SizedBox(width:12),
-            const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Kavelynt',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:Colors.white)),Text('Apprendre • Réviser • Réussir',style:TextStyle(color:Color(0xFFB98BFF),fontSize:11,fontWeight:FontWeight.w600))])),
+            const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[KText('Kavelynt',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:Colors.white)),KText('Apprendre • Réviser • Réussir',style:TextStyle(color:Color(0xFFB98BFF),fontSize:11,fontWeight:FontWeight.w600))])),
             _pill(Icons.workspace_premium,'Rang $rank',kavelyntPurple),
             const SizedBox(width:6),
             _pill(Icons.star_rounded,'$points XP',kavelyntGold),
@@ -1148,25 +1637,25 @@ class _Dashboard extends StatelessWidget {
                 Container(width:62,height:62,decoration:BoxDecoration(shape:BoxShape.circle,color:kavelyntPurple.withOpacity(.18),border:Border.all(color:kavelyntGold,width:1.5)),child:const Icon(Icons.workspace_premium,color:kavelyntGold,size:36)),
                 const SizedBox(width:14),
                 Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                  const Text('TON RANG ACTUEL',style:TextStyle(color:Color(0xFFC49AFF),fontSize:11,letterSpacing:1.5,fontWeight:FontWeight.bold)),
-                  Text('Rang $rank',style:const TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w900)),
-                  Text(points>=5000?'Rang maximal atteint':'Encore $remaining XP pour progresser',style:const TextStyle(color:Color(0xFFBDA8D7),fontSize:11)),
+                  const KText('TON RANG ACTUEL',style:TextStyle(color:Color(0xFFC49AFF),fontSize:11,letterSpacing:1.5,fontWeight:FontWeight.bold)),
+                  KText('Rang $rank',style:const TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w900)),
+                  KText(points>=5000?'Rang maximal atteint':'Encore $remaining XP pour progresser',style:const TextStyle(color:Color(0xFFBDA8D7),fontSize:11)),
                 ])),
                 const Icon(Icons.auto_awesome,color:kavelyntGold,size:30),
               ]),
               const SizedBox(height:20),
-              Container(width:116,height:116,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFFFFE28A),Color(0xFFFFA900),Color(0xFFB95B00)]),border:Border.all(color:const Color(0xFFFFF0B8),width:2),boxShadow:[BoxShadow(color:kavelyntGold.withOpacity(.65),blurRadius:28,spreadRadius:3),BoxShadow(color:kavelyntPurple.withOpacity(.7),blurRadius:35,spreadRadius:8)]),child:Center(child:Text(rank,style:const TextStyle(color:Color(0xFF35104F),fontSize:58,fontWeight:FontWeight.w900,shadows:[Shadow(color:Colors.white54,blurRadius:8)])))),
+              Container(width:116,height:116,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFFFFE28A),Color(0xFFFFA900),Color(0xFFB95B00)]),border:Border.all(color:const Color(0xFFFFF0B8),width:2),boxShadow:[BoxShadow(color:kavelyntGold.withOpacity(.65),blurRadius:28,spreadRadius:3),BoxShadow(color:kavelyntPurple.withOpacity(.7),blurRadius:35,spreadRadius:8)]),child:Center(child:KText(rank,style:const TextStyle(color:Color(0xFF35104F),fontSize:58,fontWeight:FontWeight.w900,shadows:[Shadow(color:Colors.white54,blurRadius:8)])))),
               const SizedBox(height:12),
-              const Text('TON RANG • TON ASCENSION',style:TextStyle(color:kavelyntGold,fontSize:12,fontWeight:FontWeight.w900,letterSpacing:1.8)),
+              const KText('TON RANG • TON ASCENSION',style:TextStyle(color:kavelyntGold,fontSize:12,fontWeight:FontWeight.w900,letterSpacing:1.8)),
               const SizedBox(height:18),
               ClipRRect(borderRadius:BorderRadius.circular(30),child:Stack(children:[
                 Container(height:13,color:Colors.white.withOpacity(.09)),
                 FractionallySizedBox(widthFactor:progress,child:Container(height:13,decoration:const BoxDecoration(gradient:LinearGradient(colors:[Color(0xFF8B2CFF),Color(0xFFE04DFF),Color(0xFFFFC83D)])))),
               ])),
               const SizedBox(height:8),
-              Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Text('$points XP',style:const TextStyle(color:Color(0xFFE6D5FF),fontSize:12,fontWeight:FontWeight.bold)),Text(points>=5000?'MAX':'$nextRankAt XP',style:const TextStyle(color:kavelyntGold,fontSize:12,fontWeight:FontWeight.bold))]),
+              Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[KText('$points XP',style:const TextStyle(color:Color(0xFFE6D5FF),fontSize:12,fontWeight:FontWeight.bold)),KText(points>=5000?'MAX':'$nextRankAt XP',style:const TextStyle(color:kavelyntGold,fontSize:12,fontWeight:FontWeight.bold))]),
               const SizedBox(height:17),
-              Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:11),decoration:BoxDecoration(color:const Color(0xFF170A2B),borderRadius:BorderRadius.circular(16),border:Border.all(color:kavelyntGold.withOpacity(.8))),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.bolt,color:kavelyntGold,size:20),const SizedBox(width:7),Text(points>=5000?'RANG SUPRÊME ATTEINT':'PROCHAIN OBJECTIF : $nextRankAt XP',style:const TextStyle(color:kavelyntGold,fontSize:11,fontWeight:FontWeight.w900,letterSpacing:.6))])),
+              Container(padding:const EdgeInsets.symmetric(horizontal:14,vertical:11),decoration:BoxDecoration(color:const Color(0xFF170A2B),borderRadius:BorderRadius.circular(16),border:Border.all(color:kavelyntGold.withOpacity(.8))),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.bolt,color:kavelyntGold,size:20),const SizedBox(width:7),KText(points>=5000?'RANG SUPRÊME ATTEINT':'PROCHAIN OBJECTIF : $nextRankAt XP',style:const TextStyle(color:kavelyntGold,fontSize:11,fontWeight:FontWeight.w900,letterSpacing:.6))])),
             ]),
           ),
           const SizedBox(height:18),
@@ -1178,7 +1667,7 @@ class _Dashboard extends StatelessWidget {
             Expanded(child:_stat(Icons.local_fire_department_rounded,'∞','Progression',const Color(0xFFFF8B5B))),
           ]),
           const SizedBox(height:22),
-          const Text('TON PARCOURS',style:TextStyle(color:Color(0xFFC49AFF),fontSize:12,fontWeight:FontWeight.w900,letterSpacing:1.8)),
+          const KText('TON PARCOURS',style:TextStyle(color:Color(0xFFC49AFF),fontSize:12,fontWeight:FontWeight.w900,letterSpacing:1.8)),
           const SizedBox(height:12),
           Row(children:[
             Expanded(child:_feature(Icons.menu_book_rounded,'Mes cours','Apprendre et réviser',onOpenCourses)),
@@ -1186,17 +1675,17 @@ class _Dashboard extends StatelessWidget {
             Expanded(child:_feature(Icons.flag_rounded,'Quêtes','Défis et récompenses',onOpenQuests)),
           ]),
           const SizedBox(height:20),
-          Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('MES MATIÈRES',style:TextStyle(color:Color(0xFFC49AFF),fontSize:12,fontWeight:FontWeight.w900,letterSpacing:1.8)),TextButton(onPressed:onOpenCourses,child:const Text('Tout voir',style:TextStyle(color:kavelyntGold)))]),
+          Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const KText('MES MATIÈRES',style:TextStyle(color:Color(0xFFC49AFF),fontSize:12,fontWeight:FontWeight.w900,letterSpacing:1.8)),TextButton(onPressed:onOpenCourses,child:const KText('Tout voir',style:TextStyle(color:kavelyntGold)))]),
           if(courses.isEmpty)_feature(Icons.add_circle_outline,'Ajouter une matière','Commence ton parcours',onOpenCourses)
-          else ...courses.take(3).map((course)=>Container(margin:const EdgeInsets.only(bottom:9),decoration:BoxDecoration(color:const Color(0xFF120822),borderRadius:BorderRadius.circular(17),border:Border.all(color:kavelyntPurple.withOpacity(.35))),child:ListTile(leading:Icon(course.icon,color:const Color(0xFFC18AFF)),title:Text(course.name,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),subtitle:Text(course.detail,style:const TextStyle(color:Color(0xFFB6A5C9))),trailing:const Icon(Icons.chevron_right,color:kavelyntGold),onTap:onOpenCourses))),
+          else ...courses.take(3).map((course)=>Container(margin:const EdgeInsets.only(bottom:9),decoration:BoxDecoration(color:const Color(0xFF120822),borderRadius:BorderRadius.circular(17),border:Border.all(color:kavelyntPurple.withOpacity(.35))),child:ListTile(leading:Icon(course.icon,color:const Color(0xFFC18AFF)),title:KText(course.name,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),subtitle:KText(course.detail,style:const TextStyle(color:Color(0xFFB6A5C9))),trailing:const Icon(Icons.chevron_right,color:kavelyntGold),onTap:onOpenCourses))),
         ]),
       ]),
     );
   }
 
-  Widget _pill(IconData icon,String label,Color color)=>Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:8),decoration:BoxDecoration(color:color.withOpacity(.13),borderRadius:BorderRadius.circular(24),border:Border.all(color:color.withOpacity(.65))),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:14,color:color),const SizedBox(width:4),Text(label,style:TextStyle(color:color,fontSize:10,fontWeight:FontWeight.w900))]));
-  Widget _stat(IconData icon,String value,String label,Color color)=>Container(padding:const EdgeInsets.symmetric(vertical:14,horizontal:5),decoration:BoxDecoration(color:const Color(0xFF120822),borderRadius:BorderRadius.circular(16),border:Border.all(color:color.withOpacity(.35))),child:Column(children:[Icon(icon,color:color,size:22),const SizedBox(height:6),Text(value,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:16)),Text(label,textAlign:TextAlign.center,style:const TextStyle(color:Color(0xFFB6A5C9),fontSize:10))]));
-  Widget _feature(IconData icon,String title,String subtitle,VoidCallback action)=>InkWell(onTap:action,borderRadius:BorderRadius.circular(18),child:Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:const Color(0xFF16092A),borderRadius:BorderRadius.circular(18),border:Border.all(color:kavelyntPurple.withOpacity(.55)),boxShadow:[BoxShadow(color:kavelyntPurple.withOpacity(.10),blurRadius:16)]),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(icon,color:kavelyntGold,size:25),const SizedBox(height:12),Text(title,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:14)),const SizedBox(height:4),Text(subtitle,style:const TextStyle(color:Color(0xFFB6A5C9),fontSize:11))])));
+  Widget _pill(IconData icon,String label,Color color)=>Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:8),decoration:BoxDecoration(color:color.withOpacity(.13),borderRadius:BorderRadius.circular(24),border:Border.all(color:color.withOpacity(.65))),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:14,color:color),const SizedBox(width:4),KText(label,style:TextStyle(color:color,fontSize:10,fontWeight:FontWeight.w900))]));
+  Widget _stat(IconData icon,String value,String label,Color color)=>Container(padding:const EdgeInsets.symmetric(vertical:14,horizontal:5),decoration:BoxDecoration(color:const Color(0xFF120822),borderRadius:BorderRadius.circular(16),border:Border.all(color:color.withOpacity(.35))),child:Column(children:[Icon(icon,color:color,size:22),const SizedBox(height:6),KText(value,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:16)),KText(label,textAlign:TextAlign.center,style:const TextStyle(color:Color(0xFFB6A5C9),fontSize:10))]));
+  Widget _feature(IconData icon,String title,String subtitle,VoidCallback action)=>InkWell(onTap:action,borderRadius:BorderRadius.circular(18),child:Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(color:const Color(0xFF16092A),borderRadius:BorderRadius.circular(18),border:Border.all(color:kavelyntPurple.withOpacity(.55)),boxShadow:[BoxShadow(color:kavelyntPurple.withOpacity(.10),blurRadius:16)]),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(icon,color:kavelyntGold,size:25),const SizedBox(height:12),KText(title,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:14)),const SizedBox(height:4),KText(subtitle,style:const TextStyle(color:Color(0xFFB6A5C9),fontSize:11))])));
   Widget _orb(double size,Color color)=>IgnorePointer(child:Container(width:size,height:size,decoration:BoxDecoration(shape:BoxShape.circle,gradient:RadialGradient(colors:[color.withOpacity(.18),color.withOpacity(.04),Colors.transparent]))));
 }
 
@@ -1217,7 +1706,7 @@ class _CoursesPage extends StatefulWidget {
     required this.courses, required this.onAdd, required this.onExercise,
     required this.onImport, required this.onTakePhoto, required this.onWorksheet,
     required this.onSummary, required this.onSecretQuest,
-    required this.onDeleteCourses, required this.onAddChapter, required this.onAddSubPoint, required this.onArchive,
+    required this.onDeleteCourses, required this.onAddChapter, required this.onAddSubPoint, required this.onToggleChapterComplete, required this.onToggleSubPointComplete, required this.onArchive,
   });
   final List<Course> courses;
   final VoidCallback onAdd;
@@ -1230,6 +1719,8 @@ class _CoursesPage extends StatefulWidget {
   final void Function(List<Course>) onDeleteCourses;
   final void Function(Course) onAddChapter;
   final void Function(Course, StudyChapter) onAddSubPoint;
+  final void Function(Course, StudyChapter) onToggleChapterComplete;
+  final void Function(Course, StudyChapter, StudySubPoint) onToggleSubPointComplete;
   final VoidCallback onArchive;
   @override
   State<_CoursesPage> createState() => _CoursesPageState();
@@ -1244,11 +1735,11 @@ class _CoursesPageState extends State<_CoursesPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Supprimer les matières ?'),
-        content: Text('Supprimer ${chosen.length} matière(s) sélectionnée(s) ? Cette action ne peut pas être annulée.'),
+        title: const KText('Supprimer les matières ?'),
+        content: KText('Supprimer ${chosen.length} matière(s) sélectionnée(s) ? Cette action ne peut pas être annulée.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Supprimer')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const KText('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const KText('Supprimer')),
         ],
       ),
     );
@@ -1265,22 +1756,22 @@ class _CoursesPageState extends State<_CoursesPage> {
       _pageHeader('BIBLIOTHÈQUE', 'Tes espaces de connaissances'),
       const SizedBox(height: 14),
       Row(children: [
-        Expanded(child: FilledButton.icon(onPressed: widget.onAdd, icon: const Icon(Icons.add), label: const Text('Créer une matière'))),
+        Expanded(child: FilledButton.icon(onPressed: widget.onAdd, icon: const Icon(Icons.add), label: const KText('Créer une matière'))),
         const SizedBox(width: 8),
         IconButton(
-          tooltip: _selected.isEmpty ? 'Tout sélectionner' : 'Supprimer les matières sélectionnées',
+          tooltip: _uiText(_selected.isEmpty ? 'Tout sélectionner' : 'Supprimer les matières sélectionnées'),
           onPressed: _selected.isEmpty ? () => setState(() => _selected.addAll(widget.courses.map((c) => c.name))) : _confirmDelete,
           icon: Icon(_selected.isEmpty ? Icons.checklist : Icons.delete_outline, color: _selected.isEmpty ? systemBlue : Colors.redAccent),
         ),
-        if (_selected.isNotEmpty) IconButton(tooltip: 'Annuler la sélection', onPressed: () => setState(() => _selected.clear()), icon: const Icon(Icons.close)),
+        if (_selected.isNotEmpty) IconButton(tooltip: _uiText('Annuler la sélection'), onPressed: () => setState(() => _selected.clear()), icon: const Icon(Icons.close)),
       ]),
-      if (_selected.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${_selected.length} matière(s) sélectionnée(s)', style: const TextStyle(color: systemBlue))),
+      if (_selected.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: KText('${_selected.length} matière(s) sélectionnée(s)', style: const TextStyle(color: systemBlue))),
       const SizedBox(height: 12),
-      OutlinedButton.icon(onPressed: widget.onImport, icon: const Icon(Icons.upload_file), label: const Text('Importer un cours (PDF, TXT, MD)')),
+      OutlinedButton.icon(onPressed: widget.onImport, icon: const Icon(Icons.upload_file), label: const KText('Importer un cours (PDF, TXT, MD)')),
       const SizedBox(height: 8),
-      OutlinedButton.icon(onPressed: widget.onTakePhoto, icon: const Icon(Icons.photo_camera_outlined), label: const Text('Photographier un cours et créer une matière')),
+      OutlinedButton.icon(onPressed: widget.onTakePhoto, icon: const Icon(Icons.photo_camera_outlined), label: const KText('Photographier un cours et créer une matière')),
       const SizedBox(height: 8),
-      OutlinedButton.icon(onPressed: widget.onArchive, icon: const Icon(Icons.inventory_2_outlined), label: const Text('Mes fiches et exercices enregistrés')),
+      OutlinedButton.icon(onPressed: widget.onArchive, icon: const Icon(Icons.inventory_2_outlined), label: const KText('Mes fiches et exercices enregistrés')),
       const SizedBox(height: 14),
       ...widget.courses.map((course) => Card(
         child: Padding(
@@ -1288,49 +1779,61 @@ class _CoursesPageState extends State<_CoursesPage> {
           child: Column(children: [
             ListTile(
               leading: Checkbox(value: _selected.contains(course.name), onChanged: (value) => setState(() { if (value == true) { _selected.add(course.name); } else { _selected.remove(course.name); } })),
-              title: Text(course.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text(course.detail),
+              title: Row(children: [
+                _ProgressTreeIcon(icon: Icons.account_tree_rounded, progress: course.progress),
+                const SizedBox(width: 10),
+                Expanded(child: KText(course.name, style: const TextStyle(fontWeight: FontWeight.bold))),
+              ]),
+              subtitle: KText(course.detail),
             ),
             ExpansionTile(
               tilePadding: const EdgeInsets.symmetric(horizontal: 8),
-              title: Text('Chapitres (${course.chapters.length}/5)', style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: const Text('Développe cette matière en chapitres et sous-points'),
+              title: KText('Chapitres (${course.chapters.length}/5)', style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: const KText('Développe cette matière en chapitres et sous-points'),
               children: [
                 if (course.chapters.length < 5)
                   ListTile(leading: const Icon(Icons.add_circle_outline, color: systemBlue),
-                    title: const Text('Ajouter un chapitre'),
-                    trailing: Text('${5-course.chapters.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                    title: const KText('Ajouter un chapitre'),
+                    trailing: KText('${5-course.chapters.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
                     onTap: () => widget.onAddChapter(course)),
                 ...course.chapters.map((chapter) => ExpansionTile(
                   tilePadding: const EdgeInsets.only(left: 16, right: 8),
-                  title: Text(chapter.name),
-                  subtitle: Text('Sous-points ${chapter.subPoints.length}/7 • Fiches ${chapter.revisionSheetsCreated}/3 • Exercices ${chapter.exerciseGenerations}/3 • PDF ${chapter.pdfDownloads}/3'),
+                  leading: _ProgressTreeIcon(icon: Icons.call_split_rounded, progress: chapter.progress),
+                  title: KText(chapter.name),
+                  subtitle: KText('Sous-points ${chapter.subPoints.length}/7 • Fiches ${chapter.revisionSheetsCreated}/3 • Exercices ${chapter.exerciseGenerations}/3 • PDF ${chapter.pdfDownloads}/3'),
                   children: [
+                    ListTile(
+                      leading: Icon(chapter.completed ? Icons.check_circle : Icons.radio_button_unchecked, color: systemBlue),
+                      title: KText(chapter.completed ? 'Marquer le chapitre comme non terminé' : 'Marquer le chapitre comme terminé'),
+                      onTap: () => widget.onToggleChapterComplete(course, chapter),
+                    ),
                     if (chapter.subPoints.length < 7)
                       ListTile(leading: const Icon(Icons.add, color: systemBlue),
-                        title: const Text('Ajouter un sous-point'),
-                        trailing: Text('${7-chapter.subPoints.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                        title: const KText('Ajouter un sous-point'),
+                        trailing: KText('${7-chapter.subPoints.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
                         onTap: () => widget.onAddSubPoint(course, chapter)),
                     ...chapter.subPoints.map((point) => ListTile(
-                      leading: const Icon(Icons.subdirectory_arrow_right, color: kavelyntGold),
-                      title: Text(point.name),
-                      subtitle: Text('Fiches ${point.revisionSheetsCreated}/2 • Photos ${point.photoUrls.length}'),
+                      leading: _ProgressTreeIcon(icon: Icons.eco_outlined, progress: point.completed ? 1.0 : 0.0),
+                      title: KText(point.name),
+                      subtitle: KText('Fiches ${point.revisionSheetsCreated}/2 • Photos ${point.photoUrls.length}'),
+                      trailing: Icon(point.completed ? Icons.check_circle : Icons.circle_outlined, color: point.completed ? Colors.green : Colors.white54),
+                      onTap: () => widget.onToggleSubPointComplete(course, chapter, point),
                     )),
                   ],
                 )),
               ],
             ),
             Row(children: [
-              Expanded(child: TextButton.icon(onPressed: () => widget.onSummary(course), icon: const Icon(Icons.summarize_outlined), label: const Text('Fiche'))),
-              Expanded(child: TextButton.icon(onPressed: () => widget.onSecretQuest(course), icon: const Icon(Icons.visibility_off_outlined), label: const Text('Quête secrète'))),
-              Expanded(child: FilledButton.tonalIcon(onPressed: () => widget.onExercise(course), icon: const Icon(Icons.play_arrow), label: const Text('Exercices'))),
+              Expanded(child: TextButton.icon(onPressed: () => widget.onSummary(course), icon: const Icon(Icons.summarize_outlined), label: const KText('Fiche'))),
+              Expanded(child: TextButton.icon(onPressed: () => widget.onSecretQuest(course), icon: const Icon(Icons.visibility_off_outlined), label: const KText('Quête secrète'))),
+              Expanded(child: FilledButton.tonalIcon(onPressed: () => widget.onExercise(course), icon: const Icon(Icons.play_arrow), label: const KText('Exercices'))),
             ]),
-            Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => widget.onWorksheet(course), icon: const Icon(Icons.picture_as_pdf_outlined), label: const Text('Créer une feuille PDF à imprimer'))),
+            Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => widget.onWorksheet(course), icon: const Icon(Icons.picture_as_pdf_outlined), label: const KText('Créer une feuille PDF à imprimer'))),
           ]),
         ),
       )),
       const SizedBox(height: 12),
-      const Text('Astuce : crée une matière pour organiser tes révisions par cours.', style: TextStyle(color: Colors.white60)),
+      const KText('Astuce : crée une matière pour organiser tes révisions par cours.', style: TextStyle(color: Colors.white60)),
     ],
   );
 }
@@ -1376,11 +1879,11 @@ class _StudyArtifactArchivePageState extends State<StudyArtifactArchivePage> {
     final chosen = _visibleDocs.where((d) => _selected.contains(d['_key']?.toString())).toList();
     if (chosen.isEmpty) return;
     final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Supprimer les documents ?'),
-      content: Text('Supprimer ${chosen.length} document(s) sélectionné(s) ?'),
+      title: const KText('Supprimer les documents ?'),
+      content: KText('Supprimer ${chosen.length} document(s) sélectionné(s) ?'),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Supprimer')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const KText('Annuler')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const KText('Supprimer')),
       ],
     ));
     if (confirmed != true) return;
@@ -1407,10 +1910,10 @@ class _StudyArtifactArchivePageState extends State<StudyArtifactArchivePage> {
     final stream = user == null ? null : FirebaseFirestore.instance.collection('users').doc(user.uid).collection('studyArtifacts').orderBy('createdAt', descending: true).snapshots();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('MES DOCUMENTS ENREGISTRÉS'),
+        title: const KText('MES DOCUMENTS ENREGISTRÉS'),
         actions: [
-          IconButton(tooltip: _selectionMode ? 'Annuler la sélection' : 'Sélectionner plusieurs documents', onPressed: () => setState(() { _selectionMode = !_selectionMode; _selected.clear(); }), icon: Icon(_selectionMode ? Icons.close : Icons.checklist)),
-          if (_selectionMode) IconButton(tooltip: 'Supprimer la sélection', onPressed: _selected.isEmpty ? null : _deleteSelected, icon: const Icon(Icons.delete_outline, color: Colors.redAccent)),
+          IconButton(tooltip: _uiText(_selectionMode ? 'Annuler la sélection' : 'Sélectionner plusieurs documents'), onPressed: () => setState(() { _selectionMode = !_selectionMode; _selected.clear(); }), icon: Icon(_selectionMode ? Icons.close : Icons.checklist)),
+          if (_selectionMode) IconButton(tooltip: _uiText('Supprimer la sélection'), onPressed: _selected.isEmpty ? null : _deleteSelected, icon: const Icon(Icons.delete_outline, color: Colors.redAccent)),
         ],
       ),
       body: user == null ? _buildLocalArtifactList() : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -1419,7 +1922,7 @@ class _StudyArtifactArchivePageState extends State<StudyArtifactArchivePage> {
           final cloud = snapshot.hasData ? snapshot.data!.docs.map((doc) => <String,dynamic>{...doc.data(), '_cloudId':doc.id}).toList() : <Map<String,dynamic>>[];
           final combined = _buildCombined(cloud);
           _visibleDocs = combined;
-          if (snapshot.hasError && combined.isEmpty) return const Center(child: Text('Impossible de charger les documents. Réessaie plus tard.'));
+          if (snapshot.hasError && combined.isEmpty) return const Center(child: KText('Impossible de charger les documents. Réessaie plus tard.'));
           if (!snapshot.hasData && _localArtifacts.isEmpty) return const Center(child: CircularProgressIndicator());
           return _buildArtifactList(combined);
         },
@@ -1452,7 +1955,7 @@ class _StudyArtifactArchivePageState extends State<StudyArtifactArchivePage> {
   }
 
   Widget _buildArtifactList(List<Map<String, dynamic>> docs) {
-    if (docs.isEmpty) return const Center(child: Text('Aucune fiche ou aucun exercice enregistré pour le moment.'));
+    if (docs.isEmpty) return const Center(child: KText('Aucune fiche ou aucun exercice enregistré pour le moment.'));
     return ListView.builder(
       padding: const EdgeInsets.all(16), itemCount: docs.length,
       itemBuilder: (context,index) {
@@ -1463,10 +1966,10 @@ class _StudyArtifactArchivePageState extends State<StudyArtifactArchivePage> {
         final dateLabel=createdAt is Timestamp ? createdAt.toDate().toLocal().toString().substring(0,16) : createdAt is String ? (DateTime.tryParse(createdAt)?.toLocal().toString().substring(0,16) ?? 'Enregistré') : 'Enregistré';
         return Card(child: ListTile(
           leading: _selectionMode ? Checkbox(value:_selected.contains(data['_key']),onChanged:(v)=>setState(()=>v==true?_selected.add(data['_key'].toString()):_selected.remove(data['_key'].toString()))) : Icon(revision?Icons.summarize_outlined:Icons.assignment_outlined,color:systemBlue),
-          title:Text(title),subtitle:Text(dateLabel),trailing:_selectionMode?null:IconButton(tooltip:'Supprimer ce document',onPressed:()=>_deleteOne(data),icon:const Icon(Icons.delete_outline,color:Colors.redAccent)),
+          title:KText(title),subtitle:KText(dateLabel),trailing:_selectionMode?null:IconButton(tooltip: _uiText('Supprimer ce document'),onPressed:()=>_deleteOne(data),icon:const Icon(Icons.delete_outline,color:Colors.redAccent)),
           onTap: _selectionMode ? ()=>setState(()=>_selected.contains(data['_key'])?_selected.remove(data['_key']):_selected.add(data['_key'].toString())) : ()=>showDialog(context:context,builder:(dialogContext)=>AlertDialog(
-            title:Text(title),content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:SelectableText(data['content']?.toString()??'Contenu indisponible.'))),
-            actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const Text('Fermer'))],
+            title:KText(title),content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:SelectableText(data['content']?.toString()??'Contenu indisponible.'))),
+            actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext),child:const KText('Fermer'))],
           )),
         ));
       },
@@ -1669,11 +2172,11 @@ class _ExercisePageState extends State<ExercisePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('ENTRAÎNEMENT')),
+        appBar: AppBar(title: const KText('ENTRAÎNEMENT')),
         body: ListView(
           padding: const EdgeInsets.all(18),
           children: [
-            Text(
+            KText(
               widget.course.name,
               style: const TextStyle(
                 color: systemBlue,
@@ -1685,7 +2188,7 @@ class _ExercisePageState extends State<ExercisePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  const KText(
                     'CHOISIS TA DIFFICULTÉ',
                     style: TextStyle(
                       color: systemBlue,
@@ -1699,7 +2202,7 @@ class _ExercisePageState extends State<ExercisePage> {
                     children: ['Facile', 'Moyen', 'Difficile']
                         .map(
                           (difficulty) => ChoiceChip(
-                            label: Text(difficulty),
+                            label: KText(difficulty),
                             selected: _difficulty == difficulty,
                             onSelected: _submitted
                                 ? null
@@ -1712,7 +2215,7 @@ class _ExercisePageState extends State<ExercisePage> {
                         .toList(),
                   ),
                   const SizedBox(height: 10),
-                  Text(
+                  KText(
                     'Récompense : +$_reward PR',
                     style: const TextStyle(
                       color: systemBlue,
@@ -1727,7 +2230,7 @@ class _ExercisePageState extends State<ExercisePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  const KText(
                     'EXERCICE',
                     style: TextStyle(
                       color: systemBlue,
@@ -1736,7 +2239,7 @@ class _ExercisePageState extends State<ExercisePage> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Text(
+                  KText(
                     _generatedQuestion ?? _question,
                     style: const TextStyle(fontSize: 16, height: 1.4),
                   ),
@@ -1754,15 +2257,15 @@ class _ExercisePageState extends State<ExercisePage> {
                         _generateAiExercise();
                       },
                       icon: const Icon(Icons.auto_awesome),
-                      label: const Text('Générer un nouvel exercice'),
+                      label: const KText('Générer un nouvel exercice'),
                     )),
                   TextField(
                     controller: _answer,
                     enabled: !_submitted,
                     maxLines: 5,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       border: OutlineInputBorder(),
-                      hintText: 'Écris ta réponse ici…',
+                      hintText: _uiText('Écris ta réponse ici…'),
                     ),
                     onChanged: (_) => setState(() => _feedback = ''),
                   ),
@@ -1772,7 +2275,7 @@ class _ExercisePageState extends State<ExercisePage> {
             if (_feedback.isNotEmpty) ...[
               const SizedBox(height: 12),
               _panel(
-                child: Text(
+                child: KText(
                   _feedback,
                   style: TextStyle(
                     color: _feedback.startsWith('Bonne')
@@ -1788,7 +2291,7 @@ class _ExercisePageState extends State<ExercisePage> {
                   ? null
                   : _submitAnswer,
               icon: const Icon(Icons.check_circle_outline),
-              label: Text(
+              label: KText(
                 _submitted ? 'Exercice déjà soumis' : 'Vérifier ma réponse',
               ),
             ),
@@ -1796,14 +2299,14 @@ class _ExercisePageState extends State<ExercisePage> {
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: _panel(
-                  child: const Text(
+                  child: const KText(
                     'Réponse validée et enregistrée. Tu ne peux recevoir les PR de cet exercice qu’une seule fois.',
                     style: TextStyle(color: systemBlue),
                   ),
                 ),
               ),
             const SizedBox(height: 10),
-            Text(
+            KText(
               widget.course.content.trim().length >= 20 ? 'Exercice et correction générés à partir de ton cours par l’IA.' : 'Importe le cours dans cette matière pour générer des exercices personnalisés par l’IA.',
               style: TextStyle(color: Colors.white54, fontSize: 12),
             ),
@@ -1865,28 +2368,28 @@ class _QuestsPage extends StatelessWidget {
     children: [
       _pageHeader('JOURNAL DES QUÊTES', 'Missions adaptées à tes cours • renouvellement tous les 14 jours'),
       const SizedBox(height:14),
-      _questCard('MISSION QUOTIDIENNE','Échauffement intellectuel',dailyDone?'Mission accomplie.':'Termine correctement un exercice.',dailyDone?'TERMINÉE':'+1 PR',Icons.task_alt,(){if(!dailyDone)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Réussis un exercice pour terminer cette mission.')));}),
+      _questCard('MISSION QUOTIDIENNE','Échauffement intellectuel',dailyDone?'Mission accomplie.':'Termine correctement un exercice.',dailyDone?'TERMINÉE':'+1 PR',Icons.task_alt,(){if(!dailyDone)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:KText('Réussis un exercice pour terminer cette mission.')));}),
       const SizedBox(height:18),
       Row(children:[
-        const Expanded(child:Text('QUÊTES PERSONNALISÉES PAR IA',style:TextStyle(color:systemBlue,fontWeight:FontWeight.bold))),
+        const Expanded(child:KText('QUÊTES PERSONNALISÉES PAR IA',style:TextStyle(color:systemBlue,fontWeight:FontWeight.bold))),
         IconButton(onPressed:loading||generationsUsed>=3?null:onRefresh,icon:const Icon(Icons.refresh)),
       ]),
-      Text('Générations cette semaine : $generationsUsed / 3',style:const TextStyle(color:Colors.white60,fontSize:12)),
+      KText('Générations cette semaine : $generationsUsed / 3',style:const TextStyle(color:Colors.white60,fontSize:12)),
       if(loading)const LinearProgressIndicator(),
-      if(quests.isEmpty&&!loading)const Text('Ajoute le contenu de tes cours pour générer des quêtes personnalisées.'),
+      if(quests.isEmpty&&!loading)const KText('Ajoute le contenu de tes cours pour générer des quêtes personnalisées.'),
       ...quests.map((q){
         final id=q['id']??'';
         final done=completedQuestIds.contains(id);
         return Card(child:ListTile(
           leading:Icon((q['type']??'').toLowerCase().contains('second')?Icons.bolt:Icons.flag,color:systemBlue),
-          title:Text(q['title']??'Mission'),
-          subtitle:Text('${q['type']??'Quête'} • ${q['course']??''}\n${q['description']??''}'),
+          title:KText(q['title']??'Mission'),
+          subtitle:KText('${q['type']??'Quête'} • ${q['course']??''}\n${q['description']??''}'),
           isThreeLine:true,
-          trailing:done?const Icon(Icons.check_circle,color:Colors.green):TextButton(onPressed:()=>onVerifyQuest(q),child:const Text('Vérifier')),
+          trailing:done?const Icon(Icons.check_circle,color:Colors.green):TextButton(onPressed:()=>onVerifyQuest(q),child:const KText('Vérifier')),
         ));
       }),
       const SizedBox(height:12),
-      _panel(child:const Text('Chaque quête doit être réellement accomplie puis expliquée. KING vérifie ta réponse avant d’attribuer les PR. Tu peux générer au maximum 3 séries de quêtes IA par semaine. Les récompenses ne sont attribuées qu’une seule fois.',style:TextStyle(color:Colors.white70,height:1.4))),
+      _panel(child:const KText('Chaque quête doit être réellement accomplie puis expliquée. KING vérifie ta réponse avant d’attribuer les PR. Tu peux générer au maximum 3 séries de quêtes IA par semaine. Les récompenses ne sont attribuées qu’une seule fois.',style:TextStyle(color:Colors.white70,height:1.4))),
     ],
   );
 }
@@ -1953,25 +2456,25 @@ class _CourseSecretQuestPageState extends State<CourseSecretQuestPage> {
 
   @override
   Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:Text('QUÊTE SECRÈTE • ${widget.course.name}')),
+    appBar:AppBar(title:KText('QUÊTE SECRÈTE • ${widget.course.name}')),
     body:ListView(padding:const EdgeInsets.all(18),children:[
       _panel(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        const Text('DÉFI PERSONNALISÉ',style:TextStyle(color:systemBlue,fontWeight:FontWeight.bold,letterSpacing:1)),
+        const KText('DÉFI PERSONNALISÉ',style:TextStyle(color:systemBlue,fontWeight:FontWeight.bold,letterSpacing:1)),
         const SizedBox(height:10),
         if(_busy&&_quest==null)const LinearProgressIndicator(),
-        if(_done)const Text('Cette quête secrète est déjà accomplie. Les PR ont été attribués une seule fois.',style:TextStyle(color:systemBlue)),
+        if(_done)const KText('Cette quête secrète est déjà accomplie. Les PR ont été attribués une seule fois.',style:TextStyle(color:systemBlue)),
         if(_quest!=null)...[
-          Text(_quest!['title']?.toString()??'Défi secret',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+          KText(_quest!['title']?.toString()??'Défi secret',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
           const SizedBox(height:8),
-          Text(_quest!['description']?.toString()??''),
+          KText(_quest!['description']?.toString()??''),
           const SizedBox(height:14),
-          Text(_quest!['question']?.toString()??'',style:const TextStyle(height:1.4)),
+          KText(_quest!['question']?.toString()??'',style:const TextStyle(height:1.4)),
           const SizedBox(height:12),
-          TextField(controller:_answer,enabled:!_done&&!_busy,maxLines:5,decoration:const InputDecoration(border:OutlineInputBorder(),hintText:'Rédige ta réponse…')),
+          TextField(controller:_answer,enabled:!_done&&!_busy,maxLines:5,decoration:InputDecoration(border:OutlineInputBorder(),hintText: _uiText('Rédige ta réponse…'))),
           const SizedBox(height:12),
-          FilledButton.icon(onPressed:_done||_busy?null:_verify,icon:const Icon(Icons.verified_outlined),label:const Text('Vérifier ma réponse')),
+          FilledButton.icon(onPressed:_done||_busy?null:_verify,icon:const Icon(Icons.verified_outlined),label:const KText('Vérifier ma réponse')),
         ],
-        if(_feedback.isNotEmpty)Padding(padding:const EdgeInsets.only(top:12),child:Text(_feedback,style:TextStyle(color:_done?systemBlue:Colors.orangeAccent))),
+        if(_feedback.isNotEmpty)Padding(padding:const EdgeInsets.only(top:12),child:KText(_feedback,style:TextStyle(color:_done?systemBlue:Colors.orangeAccent))),
       ])),
     ]),
   );
@@ -1986,13 +2489,15 @@ class ProfilePhotoEditor extends StatefulWidget {
 
 class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
   String? _photoUrl;
+  String? _photoData;
+  ImageProvider<Object>? get _profileImage => _photoData != null ? MemoryImage(base64Decode(_photoData!)) as ImageProvider<Object> : (_photoUrl == null ? null : NetworkImage(_photoUrl!) as ImageProvider<Object>);
   String _gender = 'Je préfère ne pas répondre';
   bool _busy = false;
 
   DocumentReference<Map<String, dynamic>>? get _profileRef {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return null;
-    return FirebaseFirestore.instance.collection('users').doc(uid);
+    return FirebaseFirestore.instance.collection('users').doc(uid).collection('profile').doc('main');
   }
 
   @override
@@ -2004,10 +2509,14 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
   Future<void> _loadProfile() async {
     try {
       final snapshot = await _profileRef?.get();
+      final user = FirebaseAuth.instance.currentUser;
+      final legacy = user == null ? null : await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      final data = snapshot?.data() ?? legacy?.data() ?? <String, dynamic>{};
       if (!mounted) return;
       setState(() {
-        _photoUrl = snapshot?.data()?['photoUrl']?.toString();
-        _gender = snapshot?.data()?['gender']?.toString() ?? _gender;
+        _photoUrl = data['photoUrl']?.toString();
+        _photoData = data['photoData']?.toString();
+        _gender = data['gender']?.toString() ?? _gender;
       });
     } catch (_) {}
   }
@@ -2017,18 +2526,22 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
     try {
-      final picked = await ImagePicker().pickImage(source: source, imageQuality: 82, maxWidth: 1200);
+      final picked = await ImagePicker().pickImage(source: source, imageQuality: 60, maxWidth: 512, maxHeight: 512);
       if (picked == null) return;
       setState(() => _busy = true);
       final bytes = await picked.readAsBytes();
-      if (bytes.length > 5 * 1024 * 1024) throw Exception('La photo doit faire moins de 5 Mo.');
-      final ref = FirebaseStorage.instance.ref().child('profilePhotos/${user.uid}/avatar');
-      await ref.putData(bytes, SettableMetadata(contentType: picked.mimeType ?? 'image/jpeg'));
-      final url = await ref.getDownloadURL();
-      await _profileRef!.set({'photoUrl': url}, SetOptions(merge: true));
-      if (mounted) setState(() => _photoUrl = url);
+      if (bytes.isEmpty || bytes.length > 400 * 1024) throw Exception('La photo compressée doit faire moins de 400 Ko.');
+      // Firebase Storage requires Blaze; keep compressed profile photos in Firestore for Spark users.
+      final photoData = base64Encode(bytes);
+      await _profileRef!.set({
+        'photoData': photoData,
+        'photoUrl': FieldValue.delete(),
+        'photoPath': FieldValue.delete(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      if (mounted) setState(() { _photoUrl = null; _photoData = photoData; });
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Photo non enregistrée : $error')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: KText('Photo non enregistrée : $error')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -2039,11 +2552,10 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
     if (user == null || _busy) return;
     setState(() => _busy = true);
     try {
-      await FirebaseStorage.instance.ref().child('profilePhotos/${user.uid}/avatar').delete();
-      await _profileRef!.set({'photoUrl': FieldValue.delete()}, SetOptions(merge: true));
-      if (mounted) setState(() => _photoUrl = null);
+      await _profileRef!.set({'photoData': FieldValue.delete(), 'photoUrl': FieldValue.delete(), 'photoPath': FieldValue.delete(), 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      if (mounted) setState(() { _photoUrl = null; _photoData = null; });
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Suppression impossible : $error')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: KText('Suppression impossible : $error')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -2054,32 +2566,36 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
     if (user == null) return;
     final controller = TextEditingController(text: user.displayName ?? '');
     final value = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Modifier le pseudo'),
-      content: TextField(controller: controller, maxLength: 24, decoration: const InputDecoration(labelText: 'Pseudo (3 à 24 caractères)')),
+      title: const KText('Modifier le pseudo'),
+      content: TextField(controller: controller, maxLength: 24, decoration: InputDecoration(labelText: _uiText('Pseudo (3 à 24 caractères)'))),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Enregistrer')),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const KText('Annuler')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const KText('Enregistrer')),
       ],
     ));
     controller.dispose();
     if (value == null) return;
     if (value.length < 3 || value.length > 24) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le pseudo doit contenir de 3 à 24 caractères.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: KText('Le pseudo doit contenir de 3 à 24 caractères.')));
       return;
     }
     try {
       await user.updateDisplayName(value);
-      await _profileRef!.set({'pseudo': value}, SetOptions(merge: true));
+      await _profileRef!.set({'pseudo': value, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
       if (mounted) setState(() {});
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Modification impossible : $error')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: KText('Modification impossible : $error')));
     }
   }
 
   Future<void> _saveGender(String value) async {
-    setState(() => _gender = value);
-    try { await _profileRef?.set({'gender': value}, SetOptions(merge: true)); }
-    catch (error) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Préférence non enregistrée : $error'))); }
+    if (_busy) return;
+    try {
+      await _profileRef?.set({'gender': value, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+      if (mounted) setState(() => _gender = value);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: KText('Préférence non enregistrée : $error')));
+    }
   }
 
   @override
@@ -2088,26 +2604,26 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
     return _panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         CircleAvatar(radius: 34, backgroundColor: panelBlue,
-          backgroundImage: _photoUrl == null ? null : NetworkImage(_photoUrl!),
-          child: _photoUrl == null ? const Icon(Icons.person, color: systemBlue, size: 38) : null),
+          backgroundImage: _profileImage,
+          child: _profileImage == null ? const Icon(Icons.person, color: systemBlue, size: 38) : null),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(user?.displayName ?? 'Ton pseudo', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
-          Text(user?.email ?? '', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+          KText(user?.displayName ?? 'Ton pseudo', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+          KText(user?.email ?? '', style: const TextStyle(color: Colors.white60, fontSize: 11)),
         ])),
-        IconButton(onPressed: _editPseudo, icon: const Icon(Icons.edit_outlined, color: systemBlue), tooltip: 'Modifier le pseudo'),
+        IconButton(onPressed: _editPseudo, icon: const Icon(Icons.edit_outlined, color: systemBlue), tooltip: _uiText('Modifier le pseudo')),
       ]),
       const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
-        OutlinedButton.icon(onPressed: _busy ? null : () => _pickPhoto(ImageSource.gallery), icon: const Icon(Icons.photo_library_outlined), label: const Text('Galerie')),
-        OutlinedButton.icon(onPressed: _busy ? null : () => _pickPhoto(ImageSource.camera), icon: const Icon(Icons.photo_camera_outlined), label: const Text('Caméra')),
-        if (_photoUrl != null) TextButton.icon(onPressed: _busy ? null : _deletePhoto, icon: const Icon(Icons.delete_outline), label: const Text('Supprimer')),
+        OutlinedButton.icon(onPressed: _busy ? null : () => _pickPhoto(ImageSource.gallery), icon: const Icon(Icons.photo_library_outlined), label: const KText('Galerie')),
+        OutlinedButton.icon(onPressed: _busy ? null : () => _pickPhoto(ImageSource.camera), icon: const Icon(Icons.photo_camera_outlined), label: const KText('Caméra')),
+        if (_photoUrl != null || _photoData != null) TextButton.icon(onPressed: _busy ? null : _deletePhoto, icon: const Icon(Icons.delete_outline), label: const KText('Supprimer')),
       ]),
       if (_busy) const LinearProgressIndicator(),
       const SizedBox(height: 8),
       DropdownButtonFormField<String>(value: _gender,
-        decoration: const InputDecoration(labelText: 'Genre (facultatif)', border: OutlineInputBorder()),
-        items: const ['Je préfère ne pas répondre','Femme','Homme','Autre'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+        decoration: InputDecoration(labelText: _uiText('Genre (facultatif)'), border: OutlineInputBorder()),
+        items: const ['Je préfère ne pas répondre','Femme','Homme','Autre'].map((v) => DropdownMenuItem(value: v, child: KText(v))).toList(),
         onChanged: (v) { if (v != null) _saveGender(v); }),
     ]));
   }
@@ -2144,7 +2660,7 @@ class _ProfilePage extends StatelessWidget {
         children: [
           _pageHeader('PROFIL DU CHASSEUR', 'Tes statistiques et préférences'),
           const SizedBox(height: 10),
-          OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WelcomeGuidePage(onFinish: () async { Navigator.of(context).pop(); }))), icon: const Icon(Icons.help_outline), label: const Text('Revoir le guide')),
+          OutlinedButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WelcomeGuidePage(onFinish: () async { Navigator.of(context).pop(); }))), icon: const Icon(Icons.help_outline), label: const KText('Revoir le guide')),
           const SizedBox(height: 14),
           const ProfilePhotoEditor(),
           const SizedBox(height: 12),
@@ -2161,16 +2677,16 @@ class _ProfilePage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      KText(
                         'CHASSEUR DE RANG $rank',
                         style: const TextStyle(
                           color: systemBlue,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      Text(FirebaseAuth.instance.currentUser?.displayName ?? 'Ton profil'),
-                      Text(FirebaseAuth.instance.currentUser?.email ?? '', style: const TextStyle(color: Colors.white60, fontSize: 11)),
-                      Text('$points points de réussite'),
+                      KText(FirebaseAuth.instance.currentUser?.displayName ?? 'Ton profil'),
+                      KText(FirebaseAuth.instance.currentUser?.email ?? '', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                      KText('$points points de réussite'),
                     ],
                   ),
                 ),
@@ -2186,31 +2702,34 @@ class _ProfilePage extends StatelessWidget {
               final data = snapshot.data?.data() ?? {};
               final mascot = data['mascotName']?.toString() ?? 'À choisir';
               final guardian = data['guardian']?.toString() ?? 'À invoquer';
+              final isFounder = FirebaseAuth.instance.currentUser?.uid == 'npOeGPmuHXQtQbkJZqcJwWz71y62';
               return Card(child: ListTile(
                 leading: const Icon(Icons.shield_moon_outlined, color: kavelyntGold, size: 30),
-                title: Text('Mascotte : $mascot'),
-                subtitle: Text('Gardien : $guardian • attribution définitive'),
+                title: KText('Mascotte : $mascot'),
+                subtitle: KText(isFounder ? 'Gardien : $guardian • pouvoir fondateur actif' : 'Gardien : $guardian • attribution définitive'),
+                trailing: isFounder ? const Icon(Icons.edit_outlined, color: systemBlue) : null,
+                onTap: isFounder ? () => _founderMascotDialog(context, mascot) : null,
               ));
             },
           ),
           const SizedBox(height: 12),
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('MODE DE CONVERSATION', style: TextStyle(color: systemBlue, fontWeight: FontWeight.bold)),
+            const KText('MODE DE CONVERSATION', style: TextStyle(color: systemBlue, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            DropdownButtonFormField<String>(value: conversationMode, decoration: const InputDecoration(border: OutlineInputBorder()),
-              items: const ['Études','Conversation libre'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+            DropdownButtonFormField<String>(value: conversationMode, decoration: InputDecoration(border: OutlineInputBorder()),
+              items: const ['Études','Conversation libre'].map((v) => DropdownMenuItem(value: v, child: KText(v))).toList(),
               onChanged: (v) { if (v != null) onConversationModeChanged(v); }),
             const SizedBox(height: 6),
-            const Text('En conversation libre, l’IA suit le sujet de discussion sans ramener automatiquement aux cours.', style: TextStyle(color: Colors.white60, fontSize: 12)),
+            const KText('En conversation libre, l’IA suit le sujet de discussion sans ramener automatiquement aux cours.', style: TextStyle(color: Colors.white60, fontSize: 12)),
           ]))),
           const SizedBox(height: 12),
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('LANGUE DE RÉPONSE', style: TextStyle(color: systemBlue, fontWeight: FontWeight.bold)),
+            const KText('LANGUE DE RÉPONSE', style: TextStyle(color: systemBlue, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: language,
-              decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'Langue de l’application et de l’IA'),
-              items: const ['Français','English','Lingala','Swahili','العربية','Português','Español','日本語','Deutsch','한국어','Русский','中文','Lietuvių','Polski','हिन्दी','Ελληνικά','Türkçe'].map((item) => DropdownMenuItem(value: item, child: Text(item))).toList(),
+              decoration: InputDecoration(border: OutlineInputBorder(), labelText: _uiText('Langue de l’application et de l’IA')),
+              items: const ['Français','English','Lingala','Swahili','العربية','Português','Español','日本語','Deutsch','한국어','Русский','中文','Lietuvių','Polski','हिन्दी','Ελληνικά','Türkçe'].map((item) => DropdownMenuItem(value: item, child: KText(item))).toList(),
               onChanged: (value) { if (value != null) onLanguageChanged(value); },
             ),
           ]))),
@@ -2221,8 +2740,8 @@ class _ProfilePage extends StatelessWidget {
                 Icons.smart_toy_outlined,
                 color: systemBlue,
               ),
-              title: const Text('Personnaliser mon assistant'),
-              subtitle: Text('$assistantName • $assistantStyle'),
+              title: const KText('Personnaliser mon assistant'),
+              subtitle: KText('$assistantName • $assistantStyle'),
               onTap: () => _assistantDialog(
                 context,
                 assistantIdentity,
@@ -2237,7 +2756,7 @@ class _ProfilePage extends StatelessWidget {
             child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                KText(
                   'RANGS DU SYSTÈME',
                   style: TextStyle(
                     color: systemBlue,
@@ -2245,7 +2764,7 @@ class _ProfilePage extends StatelessWidget {
                   ),
                 ),
                 SizedBox(height: 10),
-                Text(
+                KText(
                   'E — 0 PR\n'
                   'D — 50 PR\n'
                   'C — 150 PR\n'
@@ -2263,6 +2782,37 @@ class _ProfilePage extends StatelessWidget {
       );
 }
 
+Future<void> _founderMascotDialog(BuildContext context, String currentMascot) async {
+  const names = ['NEXAR', 'KAIROS', 'VYRAK', 'KIKO', 'MOKI', 'NYXO', 'KAYN', 'NOVA', 'LYNX'];
+  String selected = names.contains(currentMascot) ? currentMascot : names.first;
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) => AlertDialog(
+      title: const KText('Pouvoir du fondateur • Mascotte'),
+      content: DropdownButtonFormField<String>(
+        value: selected,
+        decoration: InputDecoration(labelText: _uiText('Nouvelle mascotte')),
+        items: names.map((name) => DropdownMenuItem(value: name, child: KText(name))).toList(),
+        onChanged: (value) { if (value != null) setLocal(() => selected = value); },
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const KText('Annuler')),
+        FilledButton(onPressed: () async {
+          try {
+            final user = FirebaseAuth.instance.currentUser;
+            if (user == null || user.uid != 'npOeGPmuHXQtQbkJZqcJwWz71y62') throw Exception('Action réservée au fondateur.');
+            await FirebaseFirestore.instance.collection('users').doc(user.uid).collection('systemIdentity').doc('main').update({'mascotName': selected});
+            if (ctx.mounted) Navigator.pop(ctx);
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: KText('Mascotte modifiée : $selected')));
+          } catch (error) {
+            if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: KText('Modification refusée : $error')));
+          }
+        }, child: const KText('Enregistrer')),
+      ],
+    )),
+  );
+}
+
 void _assistantDialog(
   BuildContext context,
   String currentIdentity,
@@ -2278,34 +2828,34 @@ void _assistantDialog(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setLocal) => AlertDialog(
-        title: const Text('Personnaliser l’assistant'),
+        title: const KText('Personnaliser l’assistant'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             DropdownButtonFormField<String>(
               value: identity,
-              decoration: const InputDecoration(labelText: 'Choix'),
+              decoration: InputDecoration(labelText: _uiText('Choix')),
               items: const [
-                DropdownMenuItem(value: 'KING', child: Text('KING')),
-                DropdownMenuItem(value: 'QUEEN', child: Text('QUEEN')),
-                DropdownMenuItem(value: 'PERSONNALISÉ', child: Text('Personnalisé')),
+                DropdownMenuItem(value: 'KING', child: KText('KING')),
+                DropdownMenuItem(value: 'QUEEN', child: KText('QUEEN')),
+                DropdownMenuItem(value: 'PERSONNALISÉ', child: KText('Personnalisé')),
               ],
               onChanged: (value) {
                 if (value != null) setLocal(() => identity = value);
               },
             ),            if (identity == 'PERSONNALISÉ') ...[
               const SizedBox(height: 12),
-              TextField(controller: customNameController, decoration: const InputDecoration(labelText: 'Nom de l’assistant')),
+              TextField(controller: customNameController, decoration: InputDecoration(labelText: _uiText('Nom de l’assistant'))),
             ],
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               value: style,
-              decoration: const InputDecoration(labelText: 'Personnalité'),
+              decoration: InputDecoration(labelText: _uiText('Personnalité')),
               items: ['Mentor', 'Professeur', 'Rival', 'Génie', 'Meilleur ami']
                   .map(
                     (item) => DropdownMenuItem(
                       value: item,
-                      child: Text(item),
+                      child: KText(item),
                     ),
                   )
                   .toList(),
@@ -2318,7 +2868,7 @@ void _assistantDialog(
         actions: [
           TextButton(
             onPressed: () { customNameController.dispose(); Navigator.pop(ctx); },
-            child: const Text('Annuler'),
+            child: const KText('Annuler'),
           ),
           FilledButton(
             onPressed: () {
@@ -2326,7 +2876,7 @@ void _assistantDialog(
               customNameController.dispose();
               Navigator.pop(ctx);
             },
-            child: const Text('Enregistrer'),
+            child: const KText('Enregistrer'),
           ),
         ],
       ),
@@ -2351,7 +2901,7 @@ Widget _tag(String text) => Container(
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: systemBlue.withOpacity(.5)),
       ),
-      child: Text(
+      child: KText(
         text,
         style: const TextStyle(
           color: systemBlue,
@@ -2364,7 +2914,7 @@ Widget _tag(String text) => Container(
 
 Widget _sectionTitle(String text) => Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Text(
+      child: KText(
         text,
         style: const TextStyle(
           color: systemBlue,
@@ -2378,7 +2928,7 @@ Widget _sectionTitle(String text) => Padding(
 Widget _pageHeader(String title, String subtitle) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        KText(
           title,
           style: const TextStyle(
             fontSize: 21,
@@ -2387,7 +2937,7 @@ Widget _pageHeader(String title, String subtitle) => Column(
           ),
         ),
         const SizedBox(height: 4),
-        Text(subtitle, style: const TextStyle(color: Colors.white60)),
+        KText(subtitle, style: const TextStyle(color: Colors.white60)),
       ],
     );
 
@@ -2400,7 +2950,7 @@ Widget _actionCard(IconData icon, String label, VoidCallback onTap) =>
           children: [
             Icon(icon, color: systemBlue, size: 28),
             const SizedBox(height: 8),
-            Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
+            KText(label, style: const TextStyle(fontWeight: FontWeight.bold)),
           ],
         ),
       ),
@@ -2428,7 +2978,7 @@ Widget _questCard(
                   Icon(icon, color: systemBlue),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
+                    child: KText(
                       type,
                       style: const TextStyle(
                         color: systemBlue,
@@ -2438,7 +2988,7 @@ Widget _questCard(
                       ),
                     ),
                   ),
-                  Text(
+                  KText(
                     reward,
                     style: const TextStyle(
                       color: systemBlue,
@@ -2448,7 +2998,7 @@ Widget _questCard(
                 ],
               ),
               const SizedBox(height: 10),
-              Text(
+              KText(
                 title,
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
@@ -2456,7 +3006,7 @@ Widget _questCard(
                 ),
               ),
               const SizedBox(height: 5),
-              Text(
+              KText(
                 description,
                 style: const TextStyle(color: Colors.white70, height: 1.35),
               ),
@@ -2465,7 +3015,7 @@ Widget _questCard(
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: onTap,
-                  child: const Text('Consulter la quête'),
+                  child: const KText('Consulter la quête'),
                 ),
               ),
             ],
@@ -2476,7 +3026,7 @@ Widget _questCard(
 
 void _comingSoon(BuildContext context, String feature) {
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text('$feature : prévu dans une prochaine version.')),
+    SnackBar(content: KText('$feature : prévu dans une prochaine version.')),
   );
 }
 
@@ -2506,9 +3056,9 @@ class CompanionSetupGate extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.cloud_off, color: Colors.orangeAccent, size: 42),
               const SizedBox(height: 12),
-              const Text('Impossible de charger ton identité KAVELYNT. Vérifie ta connexion.'),
+              const KText('Impossible de charger ton identité KAVELYNT. Vérifie ta connexion.'),
               const SizedBox(height: 12),
-              FilledButton(onPressed: () => (context as Element).markNeedsBuild(), child: const Text('Réessayer')),
+              FilledButton(onPressed: () => (context as Element).markNeedsBuild(), child: const KText('Réessayer')),
             ]),
           )));
         }
@@ -2555,7 +3105,7 @@ class _CompanionSetupPageState extends State<CompanionSetupPage> {
         });
       });
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Ton Gardien est le $guardian.')),
+        SnackBar(content: KText('Ton Gardien est le $guardian.')),
       );
     } catch (error) {
       if (mounted) setState(() {
@@ -2575,28 +3125,28 @@ class _CompanionSetupPageState extends State<CompanionSetupPage> {
         children: [
           const Icon(Icons.auto_awesome, color: kavelyntGold, size: 48),
           const SizedBox(height: 14),
-          const Text('BIENVENUE DANS KAVELYNT', textAlign: TextAlign.center,
+          const KText('BIENVENUE DANS KAVELYNT', textAlign: TextAlign.center,
             style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
           const SizedBox(height: 8),
-          const Text('Choisis le nom de ton compagnon, puis invoque ton Gardien.',
+          const KText('Choisis le nom de ton compagnon, puis invoque ton Gardien.',
             textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
           const SizedBox(height: 24),
           _panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('1. NOM DE TA MASCOTTE', style: TextStyle(color: systemBlue, fontWeight: FontWeight.w900)),
+            const KText('1. NOM DE TA MASCOTTE', style: TextStyle(color: systemBlue, fontWeight: FontWeight.w900)),
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
               value: _mascotName,
-              decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'Nom définitif'),
-              items: names.map((name) => DropdownMenuItem(value: name, child: Text(name))).toList(),
+              decoration: InputDecoration(border: OutlineInputBorder(), labelText: _uiText('Nom définitif')),
+              items: names.map((name) => DropdownMenuItem(value: name, child: KText(name))).toList(),
               onChanged: _spinning ? null : (value) { if (value != null) setState(() => _mascotName = value); },
             ),
             const SizedBox(height: 6),
-            const Text('Ce nom sera définitif. Seul le fondateur pourra exceptionnellement le modifier.',
+            const KText('Ce nom sera définitif. Seul le fondateur pourra exceptionnellement le modifier.',
               style: TextStyle(color: Colors.white60, fontSize: 12)),
           ])),
           const SizedBox(height: 16),
           _panel(child: Column(children: [
-            const Text('2. INVOQUE TON GARDIEN', style: TextStyle(color: systemBlue, fontWeight: FontWeight.w900)),
+            const KText('2. INVOQUE TON GARDIEN', style: TextStyle(color: systemBlue, fontWeight: FontWeight.w900)),
             const SizedBox(height: 14),
             AnimatedRotation(
               turns: _spinning ? 7 : 0,
@@ -2609,16 +3159,16 @@ class _CompanionSetupPageState extends State<CompanionSetupPage> {
                 child: const Center(child: Icon(Icons.auto_awesome, color: Colors.white, size: 64))),
             ),
             const SizedBox(height: 12),
-            const Text('Phénix • Dragon • Griffon', style: TextStyle(fontWeight: FontWeight.bold)),
+            const KText('Phénix • Dragon • Griffon', style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 6),
-            const Text('La roulette attribue un Gardien au hasard. Ton choix sera définitif.',
+            const KText('La roulette attribue un Gardien au hasard. Ton choix sera définitif.',
               textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 12)),
             const SizedBox(height: 16),
-            if (_error != null) Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+            if (_error != null) KText(_error!, style: const TextStyle(color: Colors.redAccent)),
             SizedBox(width: double.infinity, child: FilledButton.icon(
               onPressed: _spinning ? null : _invokeGuardian,
               icon: _spinning ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.casino),
-              label: Text(_spinning ? 'La roulette tourne…' : 'Invoquer mon Gardien'),
+              label: KText(_spinning ? 'La roulette tourne…' : 'Invoquer mon Gardien'),
             )),
           ])),
         ],
@@ -2668,7 +3218,7 @@ class WelcomeGuidePage extends StatelessWidget {
         children: [
           const Icon(Icons.auto_awesome, color: kavelyntGold, size: 48),
           const SizedBox(height: 12),
-          const Text('GUIDE DE DÉPART', textAlign: TextAlign.center,
+          const KText('GUIDE DE DÉPART', textAlign: TextAlign.center,
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
           const SizedBox(height: 18),
           _guideStep(Icons.account_tree_outlined, 'Organise tes cours', 'Crée tes espaces de cours, puis ajoute les contenus à réviser.'),
@@ -2678,9 +3228,9 @@ class WelcomeGuidePage extends StatelessWidget {
           const SizedBox(height: 18),
           FilledButton(onPressed: () async {
             try { await onFinish(); } catch (_) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible d’enregistrer le guide. Réessaie.')));
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: KText('Impossible d’enregistrer le guide. Réessaie.')));
             }
-          }, child: const Text('Commencer KAVELYNT')),
+          }, child: const KText('Commencer KAVELYNT')),
         ],
       )),
     ))),
@@ -2693,9 +3243,9 @@ Widget _guideStep(IconData icon, String title, String detail) => Padding(
     Icon(icon, color: kavelyntGold, size: 28),
     const SizedBox(width: 12),
     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+      KText(title, style: const TextStyle(fontWeight: FontWeight.w900)),
       const SizedBox(height: 4),
-      Text(detail, style: const TextStyle(color: Colors.white70)),
+      KText(detail, style: const TextStyle(color: Colors.white70)),
     ])),
   ])),
 );
@@ -2742,8 +3292,8 @@ class _FirebaseLoginPageState extends State<FirebaseLoginPage> {
         final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(email: email, password: _password.text);
         await credential.user?.updateDisplayName(pseudo);
         if (credential.user != null) {
-          await FirebaseFirestore.instance.collection('users').doc(credential.user!.uid).set({
-            'pseudo': pseudo, 'gender': _gender, 'createdAt': FieldValue.serverTimestamp(),
+          await FirebaseFirestore.instance.collection('users').doc(credential.user!.uid).collection('profile').doc('main').set({
+            'pseudo': pseudo, 'gender': _gender, 'updatedAt': FieldValue.serverTimestamp(),
           });
         }
       } else {
@@ -2761,20 +3311,20 @@ class _FirebaseLoginPageState extends State<FirebaseLoginPage> {
     body: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Column(
       mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Icon(Icons.auto_awesome, color: systemBlue, size: 54),
-        const SizedBox(height: 16), const Text('KAVELYNT', textAlign: TextAlign.center, style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 3)),
-        const SizedBox(height: 8), Text(_register ? 'Créer ton compte' : 'Connexion Firebase', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+        const SizedBox(height: 16), const KText('KAVELYNT', textAlign: TextAlign.center, style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 3)),
+        const SizedBox(height: 8), KText(_register ? 'Créer ton compte' : 'Connexion Firebase', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
         const SizedBox(height: 24),
         if (_register) ...[
-          TextField(controller: _pseudo, textCapitalization: TextCapitalization.none, decoration: const InputDecoration(labelText: 'Pseudo (3 à 24 caractères)', border: OutlineInputBorder())),
+          TextField(controller: _pseudo, textCapitalization: TextCapitalization.none, decoration: InputDecoration(labelText: _uiText('Pseudo (3 à 24 caractères)'), border: OutlineInputBorder())),
           const SizedBox(height: 12),
-          DropdownButtonFormField<String>(value: _gender, decoration: const InputDecoration(labelText: 'Genre (facultatif)'), items: const ['Je préfère ne pas répondre','Femme','Homme','Autre'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: (v) { if (v != null) setState(() => _gender = v); }),
+          DropdownButtonFormField<String>(value: _gender, decoration: InputDecoration(labelText: _uiText('Genre (facultatif)')), items: const ['Je préfère ne pas répondre','Femme','Homme','Autre'].map((v) => DropdownMenuItem(value: v, child: KText(v))).toList(), onChanged: (v) { if (v != null) setState(() => _gender = v); }),
           const SizedBox(height: 12),
         ],
-        TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Adresse e-mail', border: OutlineInputBorder())),
-        const SizedBox(height: 12), TextField(controller: _password, obscureText: true, decoration: const InputDecoration(labelText: 'Mot de passe', border: OutlineInputBorder())),
-        if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
-        const SizedBox(height: 18), FilledButton(onPressed: _busy ? null : _submit, child: _busy ? const CircularProgressIndicator() : Text(_register ? 'Créer le compte' : 'Se connecter')),
-        TextButton(onPressed: _busy ? null : () => setState(() { _register = !_register; _error = null; }), child: Text(_register ? 'J’ai déjà un compte' : 'Créer un compte')),
+        TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: _uiText('Adresse e-mail'), border: OutlineInputBorder())),
+        const SizedBox(height: 12), TextField(controller: _password, obscureText: true, decoration: InputDecoration(labelText: _uiText('Mot de passe'), border: OutlineInputBorder())),
+        if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: KText(_error!, style: const TextStyle(color: Colors.redAccent))),
+        const SizedBox(height: 18), FilledButton(onPressed: _busy ? null : _submit, child: _busy ? const CircularProgressIndicator() : KText(_register ? 'Créer le compte' : 'Se connecter')),
+        TextButton(onPressed: _busy ? null : () => setState(() { _register = !_register; _error = null; }), child: KText(_register ? 'J’ai déjà un compte' : 'Créer un compte')),
       ],
     )))),
   );
@@ -2802,6 +3352,8 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
   String? _error;
   String _userPseudo = 'Moi';
   String? _userPhotoUrl;
+  String? _userPhotoData;
+  ImageProvider<Object>? get _userImage => _userPhotoData != null ? MemoryImage(base64Decode(_userPhotoData!)) as ImageProvider<Object> : (_userPhotoUrl == null ? null : NetworkImage(_userPhotoUrl!) as ImageProvider<Object>);
 
   CollectionReference<Map<String, dynamic>>? get _chatMessages {
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -2821,40 +3373,91 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
     if (user == null) return;
     try {
       final snapshot = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      final profile = await FirebaseFirestore.instance.collection('users').doc(user.uid).collection('profile').doc('main').get();
       if (!mounted) return;
       setState(() {
-        _userPseudo = user.displayName ?? snapshot.data()?['pseudo']?.toString() ?? 'Moi';
-        _userPhotoUrl = snapshot.data()?['photoUrl']?.toString();
+        _userPseudo = user.displayName ?? profile.data()?['pseudo']?.toString() ?? snapshot.data()?['pseudo']?.toString() ?? 'Moi';
+        _userPhotoUrl = profile.data()?['photoUrl']?.toString() ?? snapshot.data()?['photoUrl']?.toString();
+        _userPhotoData = profile.data()?['photoData']?.toString();
       });
     } catch (_) {
       if (mounted) setState(() => _userPseudo = user.displayName ?? 'Moi');
     }
   }
 
+  String? get _localChatKey {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    return uid == null ? null : 'assistantChatHistory_$uid';
+  }
+
+  Future<void> _writeLocalHistory(List<Map<String, String>> messages) async {
+    final key = _localChatKey;
+    if (key == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(key, jsonEncode(messages));
+  }
+
   Future<void> _loadHistory() async {
     try {
+      final key = _localChatKey;
+      if (key != null) {
+        final prefs = await SharedPreferences.getInstance();
+        final cached = prefs.getString(key);
+        if (cached != null) {
+          final decoded = jsonDecode(cached);
+          if (decoded is List) {
+            final localMessages = decoded.whereType<Map>().map((item) => {
+              'role': item['role']?.toString() ?? 'assistant',
+              'text': item['text']?.toString() ?? '',
+            }).toList();
+            if (mounted && localMessages.isNotEmpty) setState(() { _messages..clear()..addAll(localMessages); });
+          }
+        }
+      }
       final ref = _chatMessages;
       if (ref == null) return;
       final snapshot = await ref.orderBy('createdAt').get();
       if (!mounted) return;
-      setState(() {
-        _messages..clear()..addAll(snapshot.docs.map((doc) => {
+      if (snapshot.docs.isNotEmpty) {
+        final cloudMessages = snapshot.docs.map((doc) => {
           'role': doc.data()['role']?.toString() ?? 'assistant',
           'text': doc.data()['text']?.toString() ?? '',
-        }));
-      });
+        }).toList();
+        final merged = _messages.map((item) => Map<String, String>.from(item)).toList();
+        final localCounts = <String, int>{};
+        final cloudCounts = <String, int>{};
+        String messageKey(Map<String, String> item) => '${item['role']}::${item['text']}';
+        for (final item in _messages) {
+          final key = messageKey(item);
+          localCounts[key] = (localCounts[key] ?? 0) + 1;
+        }
+        for (final item in cloudMessages) {
+          final key = messageKey(item);
+          cloudCounts[key] = (cloudCounts[key] ?? 0) + 1;
+          if (cloudCounts[key]! > (localCounts[key] ?? 0)) merged.add(item);
+        }
+        setState(() { _messages..clear()..addAll(merged); });
+        await _writeLocalHistory(merged);
+      }
     } catch (error) {
       debugPrint('Kavelynt chat history load failed: $error');
-      if (mounted) setState(() => _error = 'Historique non chargé : vérifie ta connexion.');
+      if (mounted && _messages.isEmpty) setState(() => _error = 'Historique non chargé depuis le cloud. Vérifie ta connexion ; une copie locale sera utilisée si elle existe.');
     } finally {
       if (mounted) setState(() => _loadingHistory = false);
     }
   }
 
   Future<void> _saveChatMessage(String role, String text) async {
+    final local = _messages.map((item) => Map<String, String>.from(item)).toList();
+    await _writeLocalHistory(local);
     final ref = _chatMessages;
-    if (ref == null) throw Exception('Connecte-toi pour sauvegarder cette conversation.');
-    await ref.add({'role': role, 'text': text, 'createdAt': FieldValue.serverTimestamp()});
+    if (ref == null) throw Exception('Connecte-toi pour synchroniser cette conversation. Une copie locale est conservée.');
+    try {
+      await ref.add({'role': role, 'text': text, 'createdAt': FieldValue.serverTimestamp()});
+    } catch (error) {
+      debugPrint('Kavelynt cloud chat save failed; local copy retained: $error');
+      if (mounted) setState(() => _error = 'Conversation conservée sur cet appareil ; synchronisation cloud à réessayer.');
+    }
   }
 
   Future<void> _send() async {
@@ -2909,21 +3512,22 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
     appBar: AppBar(
       automaticallyImplyLeading: false,
       leading: IconButton(
-        tooltip: 'Retour',
+        tooltip: _uiText('Retour'),
         icon: const Icon(Icons.arrow_back),
         onPressed: () {
           final navigator = Navigator.of(context);
           if (navigator.canPop()) navigator.pop();
         },
       ),
-      title: Text('Kavelynt • ${widget.assistantName}'),
+      title: KText('Kavelynt • ${widget.assistantName}'),
       actions: const [],
     ),
     body: Column(children:[
-      Expanded(child: _messages.isEmpty ? Center(child: Text('Pose une question à ${widget.assistantName}. Le contenu de ta matière sera transmis si disponible.')) : ListView.builder(padding:const EdgeInsets.all(16), itemCount:_messages.length, itemBuilder:(context,index){ final m=_messages[index]; final mine=m['role']=='user'; return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft, child: Container(margin:const EdgeInsets.symmetric(vertical:6), padding:const EdgeInsets.all(12), constraints:const BoxConstraints(maxWidth:340), decoration:BoxDecoration(color:mine?const Color(0xFF124A68):panelBlue,borderRadius:BorderRadius.circular(14)), child: mine ? Row(mainAxisSize:MainAxisSize.min, crossAxisAlignment:CrossAxisAlignment.start, children:[CircleAvatar(radius:13,backgroundImage:_userPhotoUrl == null ? null : NetworkImage(_userPhotoUrl!),child:_userPhotoUrl == null ? const Icon(Icons.person,size:15) : null),const SizedBox(width:8),Flexible(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(_userPseudo,style:const TextStyle(fontSize:10,fontWeight:FontWeight.bold,color:Colors.white70)),const SizedBox(height:3),Text(m['text']??'')]))]) : Text(m['text']??'')));})),
-      if (_error != null) Padding(padding:const EdgeInsets.symmetric(horizontal:12), child:Text(_error!,style:const TextStyle(color:Colors.redAccent))),
+      if (_loadingHistory) const LinearProgressIndicator(),
+      Expanded(child: _messages.isEmpty ? Center(child: KText('Pose une question à ${widget.assistantName}. Le contenu de ta matière sera transmis si disponible.')) : ListView.builder(padding:const EdgeInsets.all(16), itemCount:_messages.length, itemBuilder:(context,index){ final m=_messages[index]; final mine=m['role']=='user'; return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft, child: Container(margin:const EdgeInsets.symmetric(vertical:6), padding:const EdgeInsets.all(12), constraints:const BoxConstraints(maxWidth:340), decoration:BoxDecoration(color:mine?const Color(0xFF124A68):panelBlue,borderRadius:BorderRadius.circular(14)), child: mine ? Row(mainAxisSize:MainAxisSize.min, crossAxisAlignment:CrossAxisAlignment.start, children:[CircleAvatar(radius:13,backgroundImage:_userImage,child:_userImage == null ? const Icon(Icons.person,size:15) : null),const SizedBox(width:8),Flexible(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[KText(_userPseudo,style:const TextStyle(fontSize:10,fontWeight:FontWeight.bold,color:Colors.white70)),const SizedBox(height:3),KText(m['text']??'')]))]) : KText(m['text']??'')));})),
+      if (_error != null) Padding(padding:const EdgeInsets.symmetric(horizontal:12), child:KText(_error!,style:const TextStyle(color:Colors.redAccent))),
       if (_sending) const LinearProgressIndicator(),
-      SafeArea(top:false, child:Padding(padding:const EdgeInsets.all(12), child:Row(children:[Expanded(child:TextField(controller:_controller,minLines:1,maxLines:4,enabled:!_sending,onSubmitted:(_)=>_send(),decoration:const InputDecoration(hintText:'Écris ta question…',border:OutlineInputBorder()))),const SizedBox(width:8),IconButton.filled(onPressed:_sending?null:_send,icon:const Icon(Icons.send))]))),
+      SafeArea(top:false, child:Padding(padding:const EdgeInsets.all(12), child:Row(children:[Expanded(child:TextField(controller:_controller,minLines:1,maxLines:4,enabled:!_sending,onSubmitted:(_)=>_send(),decoration:InputDecoration(hintText: _uiText('Écris ta question…'),border:OutlineInputBorder()))),const SizedBox(width:8),IconButton.filled(onPressed:_sending?null:_send,icon:const Icon(Icons.send))]))),
     ]),
   );
 }
