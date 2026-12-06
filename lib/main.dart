@@ -343,6 +343,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
       _loading = false;
     });
     _localDataLoaded = true;
+    if (_language != 'Français') _loadUiTranslations(_language);
     await prefs.setString('dailyQuestDate', todayKey);
     if (savedDailyDate != todayKey) await prefs.setBool('dailyQuestDone', false);
   }
@@ -682,8 +683,71 @@ class _KavelyntAppState extends State<KavelyntApp> {
   }
 
   void _changeLanguage(String language) {
-    setState(() => _language = language);
+    setState(() {
+      _language = language;
+      _activeUiTranslations = {};
+    });
     _saveData();
+    _loadUiTranslations(language);
+  }
+
+  Future<void> _loadUiTranslations(String language) async {
+    if (language == 'Français') {
+      if (mounted) setState(() => _activeUiTranslations = {});
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final cacheKey = 'uiTranslations_$language';
+    final cached = prefs.getString(cacheKey);
+    if (cached != null) {
+      try {
+        final decoded = jsonDecode(cached);
+        if (decoded is Map) {
+          final map = decoded.map((key, value) => MapEntry(key.toString(), value.toString()));
+          if (map.length >= _uiTranslationCatalog.length * 0.9) {
+            if (mounted && _language == language) setState(() => _activeUiTranslations = Map<String, String>.from(map));
+            return;
+          }
+        }
+      } catch (_) {}
+    }
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      final token = await user.getIdToken(true);
+      final response = await http.post(
+        Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/translate-ui'),
+        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
+        body: jsonEncode({'language': language, 'strings': _uiTranslationCatalog}),
+      ).timeout(const Duration(seconds: 110));
+      Map<String, dynamic> data;
+      try {
+        final decoded = jsonDecode(response.body);
+        data = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+      } catch (_) {
+        throw Exception('Réponse de traduction illisible.');
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception(data['error']?.toString() ?? 'Service de traduction indisponible.');
+      }
+      final translated = data['translations'];
+      if (translated is! List || translated.length != _uiTranslationCatalog.length) {
+        throw Exception('Le catalogue de traduction est incomplet.');
+      }
+      final map = <String, String>{};
+      for (var i = 0; i < _uiTranslationCatalog.length; i++) {
+        final value = translated[i]?.toString().trim() ?? '';
+        if (value.isEmpty) throw Exception('Une traduction est manquante.');
+        map[_uiTranslationCatalog[i]] = value;
+      }
+      await prefs.setString(cacheKey, jsonEncode(map));
+      if (mounted && _language == language) setState(() => _activeUiTranslations = map);
+    } catch (error) {
+      debugPrint('Kavelynt UI translation failed: $error');
+      if (mounted && _language == language) {
+        _messengerKey.currentState?.showSnackBar(SnackBar(content: Text('Traduction de l’interface impossible pour le moment : $error')));
+      }
+    }
   }
 
   void _changeAssistant(String identity, String style, [String? customName]) {
@@ -796,7 +860,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
             const SizedBox(height: 10),
             KText('Matière : ${quest['course'] ?? 'Cours'}', style: const TextStyle(color: systemBlue)),
             const SizedBox(height: 12),
-            TextField(controller: answerController, maxLines: 5, enabled: !checking, onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(border: OutlineInputBorder(), hintText: 'Explique ce que tu as fait ou réponds à la consigne…')),
+            TextField(controller: answerController, maxLines: 5, enabled: !checking, onChanged: (_) => setDialogState(() {}), decoration: InputDecoration(border: OutlineInputBorder(), hintText: _uiText('Explique ce que tu as fait ou réponds à la consigne…'))),
             if (feedback.isNotEmpty) ...[const SizedBox(height: 10), KText(feedback, style: const TextStyle(color: Colors.orangeAccent))],
             if (checking) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator()),
           ])),
@@ -875,9 +939,9 @@ class _KavelyntAppState extends State<KavelyntApp> {
       builder: (ctx) => AlertDialog(
         title: const KText('Créer une matière'),
         content: SizedBox(width: double.maxFinite, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: nameController, autofocus: true, decoration: const InputDecoration(labelText: 'Nom de la matière', hintText: 'Ex. : Comptabilité générale')),
+          TextField(controller: nameController, autofocus: true, decoration: const InputDecoration(labelText: _uiText('Nom de la matière'), hintText: _uiText('Ex. : Comptabilité générale'))),
           const SizedBox(height: 12),
-          TextField(controller: contentController, minLines: 3, maxLines: 7, decoration: const InputDecoration(labelText: 'Contenu du cours (facultatif)', hintText: 'Colle ici ton cours pour permettre à KING de créer des fiches et exercices IA.', border: OutlineInputBorder())),
+          TextField(controller: contentController, minLines: 3, maxLines: 7, decoration: const InputDecoration(labelText: _uiText('Contenu du cours (facultatif)'), hintText: _uiText('Colle ici ton cours pour permettre à KING de créer des fiches et exercices IA.'), border: OutlineInputBorder())),
         ]))),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const KText('Annuler')),
@@ -1033,14 +1097,14 @@ class _KavelyntAppState extends State<KavelyntApp> {
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           DropdownButtonFormField<String>(
             value: difficulty,
-            decoration: const InputDecoration(labelText: 'Niveau de difficulté'),
+            decoration: const InputDecoration(labelText: _uiText('Niveau de difficulté')),
             items: const ['Facile', 'Moyen', 'Difficile', 'Progressif'].map((v) => DropdownMenuItem(value: v, child: KText(v))).toList(),
             onChanged: (v) { if (v != null) setDialogState(() => difficulty = v); },
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<int>(
             value: questionCount,
-            decoration: const InputDecoration(labelText: 'Nombre de questions'),
+            decoration: const InputDecoration(labelText: _uiText('Nombre de questions')),
             items: const [5, 10, 15, 20].map((v) => DropdownMenuItem(value: v, child: KText('$v questions'))).toList(),
             onChanged: (v) { if (v != null) setDialogState(() => questionCount = v); },
           ),
@@ -1128,9 +1192,9 @@ class _KavelyntAppState extends State<KavelyntApp> {
     final result = await showDialog<bool>(context: _navigatorKey.currentContext!, builder: (ctx) => AlertDialog(
       title: KText('Ajouter un chapitre • ${course.name}'),
       content: SizedBox(width: double.maxFinite, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: name, decoration: const InputDecoration(labelText: 'Nom du chapitre')),
+        TextField(controller: name, decoration: const InputDecoration(labelText: _uiText('Nom du chapitre'))),
         const SizedBox(height: 10),
-        TextField(controller: content, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: 'Contenu du chapitre (facultatif)')),
+        TextField(controller: content, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: _uiText('Contenu du chapitre (facultatif)'))),
       ])),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const KText('Annuler')),
@@ -1154,9 +1218,9 @@ class _KavelyntAppState extends State<KavelyntApp> {
     final result = await showDialog<bool>(context: _navigatorKey.currentContext!, builder: (ctx) => AlertDialog(
       title: KText('Ajouter un sous-point • ${chapter.name}'),
       content: SizedBox(width: double.maxFinite, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: name, decoration: const InputDecoration(labelText: 'Nom du sous-point')),
+        TextField(controller: name, decoration: const InputDecoration(labelText: _uiText('Nom du sous-point'))),
         const SizedBox(height: 10),
-        TextField(controller: content, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: 'Contenu du sous-point (facultatif)')),
+        TextField(controller: content, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: _uiText('Contenu du sous-point (facultatif)'))),
       ])),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const KText('Annuler')),
@@ -1624,11 +1688,11 @@ class _CoursesPageState extends State<_CoursesPage> {
         Expanded(child: FilledButton.icon(onPressed: widget.onAdd, icon: const Icon(Icons.add), label: const KText('Créer une matière'))),
         const SizedBox(width: 8),
         IconButton(
-          tooltip: _selected.isEmpty ? 'Tout sélectionner' : 'Supprimer les matières sélectionnées',
+          tooltip: _uiText(_selected.isEmpty ? 'Tout sélectionner' : 'Supprimer les matières sélectionnées'),
           onPressed: _selected.isEmpty ? () => setState(() => _selected.addAll(widget.courses.map((c) => c.name))) : _confirmDelete,
           icon: Icon(_selected.isEmpty ? Icons.checklist : Icons.delete_outline, color: _selected.isEmpty ? systemBlue : Colors.redAccent),
         ),
-        if (_selected.isNotEmpty) IconButton(tooltip: 'Annuler la sélection', onPressed: () => setState(() => _selected.clear()), icon: const Icon(Icons.close)),
+        if (_selected.isNotEmpty) IconButton(tooltip: _uiText('Annuler la sélection'), onPressed: () => setState(() => _selected.clear()), icon: const Icon(Icons.close)),
       ]),
       if (_selected.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: KText('${_selected.length} matière(s) sélectionnée(s)', style: const TextStyle(color: systemBlue))),
       const SizedBox(height: 12),
@@ -1777,8 +1841,8 @@ class _StudyArtifactArchivePageState extends State<StudyArtifactArchivePage> {
       appBar: AppBar(
         title: const KText('MES DOCUMENTS ENREGISTRÉS'),
         actions: [
-          IconButton(tooltip: _selectionMode ? 'Annuler la sélection' : 'Sélectionner plusieurs documents', onPressed: () => setState(() { _selectionMode = !_selectionMode; _selected.clear(); }), icon: Icon(_selectionMode ? Icons.close : Icons.checklist)),
-          if (_selectionMode) IconButton(tooltip: 'Supprimer la sélection', onPressed: _selected.isEmpty ? null : _deleteSelected, icon: const Icon(Icons.delete_outline, color: Colors.redAccent)),
+          IconButton(tooltip: _uiText(_selectionMode ? 'Annuler la sélection' : 'Sélectionner plusieurs documents'), onPressed: () => setState(() { _selectionMode = !_selectionMode; _selected.clear(); }), icon: Icon(_selectionMode ? Icons.close : Icons.checklist)),
+          if (_selectionMode) IconButton(tooltip: _uiText('Supprimer la sélection'), onPressed: _selected.isEmpty ? null : _deleteSelected, icon: const Icon(Icons.delete_outline, color: Colors.redAccent)),
         ],
       ),
       body: user == null ? _buildLocalArtifactList() : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -2130,7 +2194,7 @@ class _ExercisePageState extends State<ExercisePage> {
                     maxLines: 5,
                     decoration: const InputDecoration(
                       border: OutlineInputBorder(),
-                      hintText: 'Écris ta réponse ici…',
+                      hintText: _uiText('Écris ta réponse ici…'),
                     ),
                     onChanged: (_) => setState(() => _feedback = ''),
                   ),
@@ -2435,7 +2499,7 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
     final controller = TextEditingController(text: user.displayName ?? '');
     final value = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
       title: const KText('Modifier le pseudo'),
-      content: TextField(controller: controller, maxLength: 24, decoration: const InputDecoration(labelText: 'Pseudo (3 à 24 caractères)')),
+      content: TextField(controller: controller, maxLength: 24, decoration: const InputDecoration(labelText: _uiText('Pseudo (3 à 24 caractères)'))),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const KText('Annuler')),
         FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const KText('Enregistrer')),
@@ -2479,7 +2543,7 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
           KText(user?.displayName ?? 'Ton pseudo', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
           KText(user?.email ?? '', style: const TextStyle(color: Colors.white60, fontSize: 11)),
         ])),
-        IconButton(onPressed: _editPseudo, icon: const Icon(Icons.edit_outlined, color: systemBlue), tooltip: 'Modifier le pseudo'),
+        IconButton(onPressed: _editPseudo, icon: const Icon(Icons.edit_outlined, color: systemBlue), tooltip: _uiText('Modifier le pseudo')),
       ]),
       const SizedBox(height: 10),
       Wrap(spacing: 8, runSpacing: 8, children: [
@@ -2490,7 +2554,7 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
       if (_busy) const LinearProgressIndicator(),
       const SizedBox(height: 8),
       DropdownButtonFormField<String>(value: _gender,
-        decoration: const InputDecoration(labelText: 'Genre (facultatif)', border: OutlineInputBorder()),
+        decoration: const InputDecoration(labelText: _uiText('Genre (facultatif)'), border: OutlineInputBorder()),
         items: const ['Je préfère ne pas répondre','Femme','Homme','Autre'].map((v) => DropdownMenuItem(value: v, child: KText(v))).toList(),
         onChanged: (v) { if (v != null) _saveGender(v); }),
     ]));
@@ -2596,7 +2660,7 @@ class _ProfilePage extends StatelessWidget {
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: language,
-              decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'Langue de l’application et de l’IA'),
+              decoration: const InputDecoration(border: OutlineInputBorder(), labelText: _uiText('Langue de l’application et de l’IA')),
               items: const ['Français','English','Lingala','Swahili','العربية','Português','Español','日本語','Deutsch','한국어','Русский','中文','Lietuvių','Polski','हिन्दी','Ελληνικά','Türkçe'].map((item) => DropdownMenuItem(value: item, child: KText(item))).toList(),
               onChanged: (value) { if (value != null) onLanguageChanged(value); },
             ),
@@ -2659,7 +2723,7 @@ Future<void> _founderMascotDialog(BuildContext context, String currentMascot) as
       title: const KText('Pouvoir du fondateur • Mascotte'),
       content: DropdownButtonFormField<String>(
         value: selected,
-        decoration: const InputDecoration(labelText: 'Nouvelle mascotte'),
+        decoration: const InputDecoration(labelText: _uiText('Nouvelle mascotte')),
         items: names.map((name) => DropdownMenuItem(value: name, child: KText(name))).toList(),
         onChanged: (value) { if (value != null) setLocal(() => selected = value); },
       ),
@@ -2702,7 +2766,7 @@ void _assistantDialog(
           children: [
             DropdownButtonFormField<String>(
               value: identity,
-              decoration: const InputDecoration(labelText: 'Choix'),
+              decoration: const InputDecoration(labelText: _uiText('Choix')),
               items: const [
                 DropdownMenuItem(value: 'KING', child: KText('KING')),
                 DropdownMenuItem(value: 'QUEEN', child: KText('QUEEN')),
@@ -2713,12 +2777,12 @@ void _assistantDialog(
               },
             ),            if (identity == 'PERSONNALISÉ') ...[
               const SizedBox(height: 12),
-              TextField(controller: customNameController, decoration: const InputDecoration(labelText: 'Nom de l’assistant')),
+              TextField(controller: customNameController, decoration: const InputDecoration(labelText: _uiText('Nom de l’assistant'))),
             ],
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               value: style,
-              decoration: const InputDecoration(labelText: 'Personnalité'),
+              decoration: const InputDecoration(labelText: _uiText('Personnalité')),
               items: ['Mentor', 'Professeur', 'Rival', 'Génie', 'Meilleur ami']
                   .map(
                     (item) => DropdownMenuItem(
@@ -3004,7 +3068,7 @@ class _CompanionSetupPageState extends State<CompanionSetupPage> {
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
               value: _mascotName,
-              decoration: const InputDecoration(border: OutlineInputBorder(), labelText: 'Nom définitif'),
+              decoration: const InputDecoration(border: OutlineInputBorder(), labelText: _uiText('Nom définitif')),
               items: names.map((name) => DropdownMenuItem(value: name, child: KText(name))).toList(),
               onChanged: _spinning ? null : (value) { if (value != null) setState(() => _mascotName = value); },
             ),
@@ -3183,13 +3247,13 @@ class _FirebaseLoginPageState extends State<FirebaseLoginPage> {
         const SizedBox(height: 8), KText(_register ? 'Créer ton compte' : 'Connexion Firebase', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
         const SizedBox(height: 24),
         if (_register) ...[
-          TextField(controller: _pseudo, textCapitalization: TextCapitalization.none, decoration: const InputDecoration(labelText: 'Pseudo (3 à 24 caractères)', border: OutlineInputBorder())),
+          TextField(controller: _pseudo, textCapitalization: TextCapitalization.none, decoration: const InputDecoration(labelText: _uiText('Pseudo (3 à 24 caractères)'), border: OutlineInputBorder())),
           const SizedBox(height: 12),
-          DropdownButtonFormField<String>(value: _gender, decoration: const InputDecoration(labelText: 'Genre (facultatif)'), items: const ['Je préfère ne pas répondre','Femme','Homme','Autre'].map((v) => DropdownMenuItem(value: v, child: KText(v))).toList(), onChanged: (v) { if (v != null) setState(() => _gender = v); }),
+          DropdownButtonFormField<String>(value: _gender, decoration: const InputDecoration(labelText: _uiText('Genre (facultatif)')), items: const ['Je préfère ne pas répondre','Femme','Homme','Autre'].map((v) => DropdownMenuItem(value: v, child: KText(v))).toList(), onChanged: (v) { if (v != null) setState(() => _gender = v); }),
           const SizedBox(height: 12),
         ],
-        TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Adresse e-mail', border: OutlineInputBorder())),
-        const SizedBox(height: 12), TextField(controller: _password, obscureText: true, decoration: const InputDecoration(labelText: 'Mot de passe', border: OutlineInputBorder())),
+        TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: _uiText('Adresse e-mail'), border: OutlineInputBorder())),
+        const SizedBox(height: 12), TextField(controller: _password, obscureText: true, decoration: const InputDecoration(labelText: _uiText('Mot de passe'), border: OutlineInputBorder())),
         if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: KText(_error!, style: const TextStyle(color: Colors.redAccent))),
         const SizedBox(height: 18), FilledButton(onPressed: _busy ? null : _submit, child: _busy ? const CircularProgressIndicator() : KText(_register ? 'Créer le compte' : 'Se connecter')),
         TextButton(onPressed: _busy ? null : () => setState(() { _register = !_register; _error = null; }), child: KText(_register ? 'J’ai déjà un compte' : 'Créer un compte')),
@@ -3377,7 +3441,7 @@ class _AssistantChatPageState extends State<AssistantChatPage> {
     appBar: AppBar(
       automaticallyImplyLeading: false,
       leading: IconButton(
-        tooltip: 'Retour',
+        tooltip: _uiText('Retour'),
         icon: const Icon(Icons.arrow_back),
         onPressed: () {
           final navigator = Navigator.of(context);
