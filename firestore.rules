@@ -62,7 +62,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasAll(['role', 'text', 'createdAt'])
           && request.resource.data.role in ['user', 'assistant']
           && request.resource.data.text is string
-          && request.resource.data.text.size() <= 6000
+          && request.resource.data.text.size() <= 20000
           && request.resource.data.createdAt == request.time;
         allow update, delete: if false;
       }
