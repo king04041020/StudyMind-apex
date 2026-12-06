@@ -2618,7 +2618,7 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
       Wrap(spacing: 8, runSpacing: 8, children: [
         OutlinedButton.icon(onPressed: _busy ? null : () => _pickPhoto(ImageSource.gallery), icon: const Icon(Icons.photo_library_outlined), label: const KText('Galerie')),
         OutlinedButton.icon(onPressed: _busy ? null : () => _pickPhoto(ImageSource.camera), icon: const Icon(Icons.photo_camera_outlined), label: const KText('Caméra')),
-        if (_photoUrl != null) TextButton.icon(onPressed: _busy ? null : _deletePhoto, icon: const Icon(Icons.delete_outline), label: const KText('Supprimer')),
+        if (_photoUrl != null || _photoData != null) TextButton.icon(onPressed: _busy ? null : _deletePhoto, icon: const Icon(Icons.delete_outline), label: const KText('Supprimer')),
       ]),
       if (_busy) const LinearProgressIndicator(),
       const SizedBox(height: 8),
