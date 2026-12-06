@@ -114,7 +114,7 @@ export default {
         if (!language || strings.length === 0 || strings.length > 160) {
           return respond({ error: "Langue ou catalogue de traduction invalide." }, 400);
         }
-        const prompt = "Traduis chacun des textes suivants du français vers " + language + ". Retourne uniquement un objet JSON valide de forme {\\"translations\\":[\\"...\\"]}. Le tableau doit contenir exactement " + strings.length + " éléments, dans le même ordre que la liste source. Ne fusionne aucun élément, n'en oublie aucun et n'ajoute aucun commentaire. Conserve exactement les variables, nombres, signes, retours à la ligne, noms KAVELYNT, KING, QUEEN et le sigle PR. Utilise une formulation naturelle adaptée à l'interface d'une application éducative. Textes source : " + JSON.stringify(strings);
+        const prompt = `Traduis chacun des textes suivants du français vers ${language}. Retourne uniquement un objet JSON valide de forme {"translations":["..."]}. Le tableau doit contenir exactement ${strings.length} éléments, dans le même ordre que la liste source. Ne fusionne aucun élément, n’en oublie aucun et n’ajoute aucun commentaire. Conserve exactement les variables, nombres, signes, retours à la ligne, noms KAVELYNT, KING, QUEEN et le sigle PR. Utilise une formulation naturelle adaptée à l’interface d’une application éducative. Textes source : ${JSON.stringify(strings)}`;
         const translated = await callGemini({
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: { temperature: 0.1, maxOutputTokens: 8192 }
@@ -122,7 +122,7 @@ export default {
         if (!translated.ok) {
           return respond({ error: "Traduction de l’interface momentanément indisponible.", code: "UI_TRANSLATION_UNAVAILABLE" }, 503);
         }
-        const rawTranslation = translated.data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("\\n").trim() || "";
+        const rawTranslation = translated.data.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("\n").trim() || "";
         const cleanedTranslation = rawTranslation.replace(/\\x60{3}(?:json)?/gi, "").trim();
         const firstBrace = cleanedTranslation.indexOf("{");
         const lastBrace = cleanedTranslation.lastIndexOf("}");
