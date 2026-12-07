@@ -296,7 +296,7 @@ class _SpecialCodePageState extends State<SpecialCodePage> {
         updated['updatedAt'] = FieldValue.serverTimestamp();
         if (stateSnap.exists) { tx.update(stateRef, updated); } else { tx.set(stateRef, {...await _initialStateForCode(db, _uid), ...updated}); }
         tx.update(codeRef, {'totalUses': totalUses + 1});
-        tx.create(redemptionRef, {'codeId': code, 'benefit': benefit, 'redeemedAt': FieldValue.serverTimestamp()});
+        tx.set(redemptionRef, {'codeId': code, 'benefit': benefit, 'redeemedAt': FieldValue.serverTimestamp()});
       });
       setState(() => _result = 'Code activé. Son avantage est enregistré sur ton compte.');
     } catch (e) {
