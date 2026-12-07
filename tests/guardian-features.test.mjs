@@ -36,3 +36,10 @@ test("Guardian tab and founder command center are wired into the app", () => {
   assert.match(hub, /class GuardianCommandCenterPage/);
   assert.match(hub, /class KavelyntNotificationsPage/);
 });
+
+test("Founder status is checked against the Cloudflare Worker UID secret", async () => {
+  const worker = await readFile(new URL("../worker.js", import.meta.url), "utf8");
+  assert.match(worker, /env\.STUDYMIND_FOUNDER_UID/);
+  assert.match(worker, /user\.localId === founderUid/);
+  assert.match(hub, /api\/founder\/status/);
+});
