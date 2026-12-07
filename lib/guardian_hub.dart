@@ -252,6 +252,7 @@ class _SpecialCodePageState extends State<SpecialCodePage> {
         final audience = data['audience']?.toString() ?? 'all';
         if (audience == 'founder' && _uid != _founderUid) throw Exception('Ce code est réservé au fondateur.');
         if (audience == 'users' && _uid == _founderUid) throw Exception('Ce code est réservé aux autres utilisateurs.');
+        if (audience == 'selected' && !((data['allowedUserIds'] as List?)?.contains(_uid) ?? false)) throw Exception('Ce code ne t’est pas destiné.');
         final state = stateSnap.data() ?? <String, dynamic>{};
         final benefit = data['benefit']?.toString() ?? 'reset_all';
         final updated = {...state};
@@ -313,6 +314,9 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
   String _benefit = 'reset_all';
   String _audience = 'all';
   int _maxUses = 100;
+  DateTime? _startsAt;
+  DateTime? _expiresAt;
+  final _targetUids = TextEditingController();
   bool _busy = false;
   String? _status;
   bool get _founder => FirebaseAuth.instance.currentUser?.uid == _founderUid;
@@ -326,6 +330,10 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
       await FirebaseFirestore.instance.collection('systemCodes').doc(id).set({
         'codeId': id, 'benefit': _benefit, 'audience': _audience,
         'active': true, 'maxUses': _maxUses, 'totalUses': 0,
+        'perAccountLimit': 1,
+        'startsAt': _startsAt == null ? null : Timestamp.fromDate(_startsAt!),
+        'expiresAt': _expiresAt == null ? null : Timestamp.fromDate(_expiresAt!),
+        'allowedUserIds': _audience == 'selected' ? _targetUids.text.split(RegExp(r'[,;\\s]+')).where((v) => v.trim().isNotEmpty).map((v) => v.trim()).toList() : <String>[],
         'createdAt': FieldValue.serverTimestamp(),
       });
       setState(() => _status = 'Code $id créé.');
@@ -349,8 +357,15 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
     finally { if (mounted) setState(() => _busy = false); }
   }
 
+  Future<void> _pickDate(bool start) async {
+    final initial = (start ? _startsAt : _expiresAt) ?? DateTime.now();
+    final picked = await showDatePicker(context: context, initialDate: initial,
+      firstDate: DateTime(2026), lastDate: DateTime(2040));
+    if (picked != null) setState(() { if (start) { _startsAt = picked; } else { _expiresAt = picked; } });
+  }
+
   @override
-  void dispose() { _code.dispose(); _announcement.dispose(); super.dispose(); }
+  void dispose() { _code.dispose(); _announcement.dispose(); _targetUids.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext context) {
     if (!_founder) return const Scaffold(body: Center(child: Text('Accès réservé au fondateur.')));
@@ -369,7 +384,7 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
             DropdownMenuItem(value: 'bonus_number', child: Text('Bonus : un tirage du nombre d’éléments')),
           ], onChanged: (v) { if (v != null) setState(() => _benefit = v); }),
         DropdownButtonFormField<String>(value: _audience, decoration: const InputDecoration(labelText: 'Public'),
-          items: const [DropdownMenuItem(value: 'all', child: Text('Tous')), DropdownMenuItem(value: 'users', child: Text('Utilisateurs')), DropdownMenuItem(value: 'founder', child: Text('Fondateur'))],
+          items: const [DropdownMenuItem(value: 'all', child: Text('Tous')), DropdownMenuItem(value: 'users', child: Text('Utilisateurs')), DropdownMenuItem(value: 'founder', child: Text('Fondateur')), DropdownMenuItem(value: 'selected', child: Text('UID sélectionnés'))],
           onChanged: (v) { if (v != null) setState(() => _audience = v); }),
         DropdownButtonFormField<int>(value: _maxUses, decoration: const InputDecoration(labelText: 'Nombre maximal d’utilisations'),
           items: const [1, 10, 25, 50, 100, 500, 1000].map((v) => DropdownMenuItem(value: v, child: Text('$v'))).toList(),
