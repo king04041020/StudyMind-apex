@@ -341,6 +341,9 @@ class GuardianCommandCenterPage extends StatefulWidget {
 class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
   final _code = TextEditingController();
   final _announcement = TextEditingController();
+  String _announcementType = 'message';
+  DateTime? _announcementStartsAt;
+  DateTime? _announcementExpiresAt;
   String _benefit = 'reset_all';
   String _audience = 'all';
   int _maxUses = 100;
@@ -390,8 +393,12 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
     if (!_founder || _announcement.text.trim().isEmpty || _busy) return;
     setState(() { _busy = true; _status = null; });
     try {
+      if (_announcementStartsAt != null && _announcementExpiresAt != null && _announcementExpiresAt!.isBefore(_announcementStartsAt!)) throw Exception('La fin de l’événement doit suivre son début.');
       await FirebaseFirestore.instance.collection('systemAnnouncements').add({
         'message': _announcement.text.trim().substring(0, math.min(1200, _announcement.text.trim().length)),
+        'announcementType': _announcementType,
+        'startsAt': _announcementStartsAt == null ? null : Timestamp.fromDate(_announcementStartsAt!),
+        'expiresAt': _announcementExpiresAt == null ? null : Timestamp.fromDate(_announcementExpiresAt!),
         'active': true, 'createdAt': FieldValue.serverTimestamp(),
         'createdBy': FirebaseAuth.instance.currentUser!.uid,
       });
@@ -399,6 +406,13 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
       setState(() => _status = 'Annonce publiée dans la boîte de notifications KAVELYNT.');
     } catch (e) { setState(() => _status = e.toString()); }
     finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  Future<void> _pickAnnouncementDate(bool start) async {
+    final initial = (start ? _announcementStartsAt : _announcementExpiresAt) ?? DateTime.now();
+    final picked = await showDatePicker(context: context, initialDate: initial,
+      firstDate: DateTime(2026), lastDate: DateTime(2040));
+    if (picked != null) setState(() { if (start) { _announcementStartsAt = picked; } else { _announcementExpiresAt = picked; } });
   }
 
   Future<void> _pickDate(bool start) async {
@@ -441,8 +455,13 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
         FilledButton(onPressed: _busy ? null : _createCode, child: const Text('Créer le code')),
         const Divider(height: 28),
         const Text('ANNONCE GLOBALE', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB45CFF))),
+        DropdownButtonFormField<String>(value: _announcementType, decoration: const InputDecoration(labelText: 'Type de publication'),
+          items: const [DropdownMenuItem(value: 'message', child: Text('Annonce')), DropdownMenuItem(value: 'event', child: Text('Événement'))],
+          onChanged: (v) { if (v != null) setState(() => _announcementType = v); }),
         TextField(controller: _announcement, maxLines: 4, maxLength: 1200,
           decoration: const InputDecoration(labelText: 'Message à tous les utilisateurs')),
+        ListTile(title: Text('Début : ${_announcementStartsAt?.toIso8601String().substring(0, 10) ?? 'Immédiat'}'), trailing: TextButton(onPressed: () => _pickAnnouncementDate(true), child: const Text('Définir'))),
+        ListTile(title: Text('Fin : ${_announcementExpiresAt?.toIso8601String().substring(0, 10) ?? 'Aucune'}'), trailing: TextButton(onPressed: () => _pickAnnouncementDate(false), child: const Text('Définir'))),
         FilledButton(onPressed: _busy ? null : _publishAnnouncement, child: const Text('Publier l’annonce')),
         if (_status != null) Padding(padding: const EdgeInsets.all(8), child: Text(_status!)),
         const Divider(height: 28),
@@ -491,7 +510,13 @@ class KavelyntNotificationsPage extends StatelessWidget {
         builder: (context, snapshot) {
           if (snapshot.hasError) return Center(child: Text('Notifications indisponibles : ${snapshot.error}'));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-          final announcements = snapshot.data!.docs.where((doc) => doc.data()['active'] == true).toList();
+          final now = DateTime.now();
+          final announcements = snapshot.data!.docs.where((doc) {
+            final d = doc.data();
+            final start = (d['startsAt'] as Timestamp?)?.toDate();
+            final end = (d['expiresAt'] as Timestamp?)?.toDate();
+            return d['active'] == true && (start == null || !now.isBefore(start)) && (end == null || !now.isAfter(end));
+          }).toList();
           if (announcements.isEmpty) return const Center(child: Text('Aucune notification pour le moment.'));
           return ListView(children: announcements.map((doc) => Card(child: ListTile(
             leading: const Icon(Icons.notifications_active_outlined),
