@@ -2707,15 +2707,23 @@ class _ProfilePage extends StatelessWidget {
             builder: (context, snapshot) {
               final data = snapshot.data?.data() ?? {};
               final mascot = data['mascotName']?.toString() ?? 'À choisir';
-              final guardian = data['guardian']?.toString() ?? 'À invoquer';
               final isFounder = FirebaseAuth.instance.currentUser?.uid == 'npOeGPmuHXQtQbkJZqcJwWz71y62';
-              return Card(child: ListTile(
-                leading: const Icon(Icons.shield_moon_outlined, color: kavelyntGold, size: 30),
-                title: KText('Mascotte : $mascot'),
-                subtitle: KText(isFounder ? 'Gardien : $guardian • pouvoir fondateur actif' : 'Gardien : $guardian • attribution définitive'),
-                trailing: isFounder ? const Icon(Icons.edit_outlined, color: systemBlue) : null,
-                onTap: isFounder ? () => _founderMascotDialog(context, mascot) : null,
-              ));
+              return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                stream: FirebaseAuth.instance.currentUser == null ? null : FirebaseFirestore.instance
+                    .collection('users').doc(FirebaseAuth.instance.currentUser!.uid)
+                    .collection('guardianState').doc('main').snapshots(),
+                builder: (context, guardianSnapshot) {
+                  final guardian = guardianSnapshot.data?.data()?['species']?.toString()
+                      ?? data['guardian']?.toString() ?? 'À invoquer';
+                  return Card(child: ListTile(
+                    leading: const Icon(Icons.shield_moon_outlined, color: kavelyntGold, size: 30),
+                    title: KText('Mascotte : $mascot'),
+                    subtitle: KText(isFounder ? 'Gardien : $guardian • pouvoir fondateur actif' : 'Gardien : $guardian • attribution définitive'),
+                    trailing: isFounder ? const Icon(Icons.edit_outlined, color: systemBlue) : null,
+                    onTap: isFounder ? () => _founderMascotDialog(context, mascot) : null,
+                  ));
+                },
+              );
             },
           ),
           const SizedBox(height: 12),
