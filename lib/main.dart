@@ -19,6 +19,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'guardian_hub.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -388,7 +389,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
     if (!mounted) return;
     setState(() {
       _points = prefs.getInt('points') ?? 0;
-      _tab = (prefs.getInt('tab') ?? 0).clamp(0, 3).toInt();
+      _tab = (prefs.getInt('tab') ?? 0).clamp(0, 4).toInt();
       _completedSecretCourseNames = (prefs.getStringList('completedSecretCourseNames') ?? <String>[]).toSet();
       _questGenerationWeek = prefs.getString('questGenerationWeek') ?? _weekKey(DateTime.now());
       _questGenerationsThisWeek = _questGenerationWeek == _weekKey(DateTime.now()) ? (prefs.getInt('questGenerationsThisWeek') ?? 0) : 0;
@@ -696,6 +697,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
                       generationsUsed: _questGenerationsThisWeek,
                       onRefresh: _generateAiQuests, onVerifyQuest: _verifyAiQuest,
                     ),
+                    const GuardianHubPage(),
                     _ProfilePage(
                       points: _points,
                       rank: _rank,
@@ -732,6 +734,10 @@ class _KavelyntAppState extends State<KavelyntApp> {
                   NavigationDestination(
                     icon: Icon(Icons.assignment_turned_in_outlined),
                     label: _uiText('Quêtes'),
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.shield_moon_outlined),
+                    label: _uiText('Gardien'),
                   ),
                   NavigationDestination(
                     icon: Icon(Icons.person_outline),
