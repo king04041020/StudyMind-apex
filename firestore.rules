@@ -89,7 +89,7 @@ service cloud.firestore {
             'bonusElementDraws', 'bonusNumberDraws', 'updatedAt'
           ])
           && request.resource.data.species in ['Dragon', 'Phénix', 'Griffon']
-          && request.resource.data.speciesDraws in [1, 2]
+          && request.resource.data.speciesDraws == 1
           && request.resource.data.elements is list
           && request.resource.data.elementCount in [1, 2]
           && request.resource.data.elementDraws == 0
@@ -119,6 +119,7 @@ service cloud.firestore {
               request.resource.data.diff(resource.data).affectedKeys().hasOnly(['elements', 'elementDraws', 'updatedAt'])
               && request.resource.data.elements is list
               && request.resource.data.elements.size() == resource.data.elementCount
+              && request.resource.data.elements.hasOnly(['Feu', 'Eau', 'Glace', 'Foudre', 'Terre', 'Vent', 'Lumière', 'Ténèbres', 'Nature', 'Arcanique'])
               && request.resource.data.elementDraws == resource.data.elementDraws + 1
               && (isFounder() || resource.data.elementDraws < 3 + resource.data.bonusElementDraws)
             )
