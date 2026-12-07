@@ -80,6 +80,25 @@ service cloud.firestore {
       }
     }
 
+      match /notificationSettings/{settingsId} {
+        allow read: if owns(userId) && settingsId == 'main';
+        allow create, update: if owns(userId)
+          && settingsId == 'main'
+          && request.resource.data.keys().hasOnly(['frequency', 'categories', 'quietHoursStart', 'quietHoursEnd', 'updatedAt'])
+          && request.resource.data.frequency == 'balanced'
+          && request.resource.data.categories is map
+          && request.resource.data.categories.keys().hasOnly(['quests', 'courses', 'events', 'system'])
+          && request.resource.data.categories.keys().hasAll(['quests', 'courses', 'events', 'system'])
+          && request.resource.data.categories.quests is bool
+          && request.resource.data.categories.courses is bool
+          && request.resource.data.categories.events is bool
+          && request.resource.data.categories.system is bool
+          && request.resource.data.quietHoursStart is string
+          && request.resource.data.quietHoursEnd is string
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+
       match /guardianState/{stateId} {
         allow read: if owns(userId) && stateId == 'main';
         allow create: if owns(userId) && stateId == 'main'
