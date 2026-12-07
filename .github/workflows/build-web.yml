@@ -24,7 +24,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.38.10"
@@ -32,6 +32,15 @@ jobs:
           cache: true
       - name: Install dependencies
         run: flutter pub get
+      - name: Verify Firebase Web configuration is present
+        env:
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          FIREBASE_WEB_APP_ID: ${{ secrets.FIREBASE_WEB_APP_ID }}
+          FIREBASE_WEB_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_WEB_MESSAGING_SENDER_ID }}
+        run: |
+          test -n "$FIREBASE_WEB_API_KEY"
+          test -n "$FIREBASE_WEB_APP_ID"
+          test -n "$FIREBASE_WEB_MESSAGING_SENDER_ID"
       - name: Build Flutter web for GitHub Pages
         run: |
           flutter build web --release --no-tree-shake-icons --base-href /StudyMind-apex/ \
