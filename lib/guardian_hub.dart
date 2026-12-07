@@ -21,6 +21,25 @@ class _GuardianHubPageState extends State<GuardianHubPage> {
   String? _error;
   final _random = math.Random.secure();
 
+  @override
+  void initState() {
+    super.initState();
+    _ensureGuardianState();
+  }
+
+  Future<void> _ensureGuardianState() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      final existing = await _state.get();
+      if (!existing.exists) {
+        await _state.set(await _initialState());
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Initialisation du Gardien impossible : $e');
+    }
+  }
+
   String get _uid => FirebaseAuth.instance.currentUser!.uid;
   bool get _isFounder => _uid == _founderUid;
   DocumentReference<Map<String, dynamic>> get _state =>
