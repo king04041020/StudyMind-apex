@@ -2713,12 +2713,14 @@ class _ProfilePage extends StatelessWidget {
                     .collection('users').doc(FirebaseAuth.instance.currentUser!.uid)
                     .collection('guardianState').doc('main').snapshots(),
                 builder: (context, guardianSnapshot) {
-                  final guardian = guardianSnapshot.data?.data()?['species']?.toString()
+                  final guardianData = guardianSnapshot.data?.data() ?? {};
+                  final guardian = guardianData['species']?.toString()
                       ?? data['guardian']?.toString() ?? 'À invoquer';
+                  final elements = (guardianData['elements'] as List?)?.map((e) => e.toString()).join(' + ') ?? '';
                   return Card(child: ListTile(
                     leading: const Icon(Icons.shield_moon_outlined, color: kavelyntGold, size: 30),
                     title: KText('Mascotte : $mascot'),
-                    subtitle: KText(isFounder ? 'Gardien : $guardian • pouvoir fondateur actif' : 'Gardien : $guardian • attribution définitive'),
+                    subtitle: KText('Gardien : $guardian${elements.isEmpty ? '' : ' • $elements'}${isFounder ? ' • pouvoir fondateur actif' : ' • attribution définitive'}'),
                     trailing: isFounder ? const Icon(Icons.edit_outlined, color: systemBlue) : null,
                     onTap: isFounder ? () => _founderMascotDialog(context, mascot) : null,
                   ));
