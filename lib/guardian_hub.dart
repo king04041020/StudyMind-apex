@@ -503,7 +503,7 @@ class KavelyntNotificationsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return const Scaffold(body: Center(child: Text('Connexion requise.')));
-    return Scaffold(appBar: AppBar(title: const Text('Notifications')),
+    return Scaffold(appBar: AppBar(title: const Text('Notifications'), actions: [IconButton(tooltip: 'Préférences', icon: const Icon(Icons.tune), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationPreferencesPage()))) ]),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance.collection('systemAnnouncements')
           .orderBy('createdAt', descending: true).limit(50).snapshots(),
@@ -533,4 +533,87 @@ class KavelyntNotificationsPage extends StatelessWidget {
       ),
     );
   }
+}
+
+class NotificationPreferencesPage extends StatefulWidget {
+  const NotificationPreferencesPage({super.key});
+  @override
+  State<NotificationPreferencesPage> createState() => _NotificationPreferencesPageState();
+}
+class _NotificationPreferencesPageState extends State<NotificationPreferencesPage> {
+  final Map<String, bool> _categories = {
+    'quests': true, 'courses': true, 'events': true, 'system': true,
+  };
+  String _quietStart = '21:00';
+  String _quietEnd = '07:00';
+  bool _loading = true;
+  bool _saving = false;
+  String? _status;
+  DocumentReference<Map<String, dynamic>> get _ref => FirebaseFirestore.instance
+      .collection('users').doc(FirebaseAuth.instance.currentUser!.uid)
+      .collection('notificationSettings').doc('main');
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    try {
+      final snap = await _ref.get();
+      final data = snap.data() ?? {};
+      final saved = data['categories'];
+      if (saved is Map) {
+        for (final key in _categories.keys) {
+          _categories[key] = saved[key] is bool ? saved[key] as bool : true;
+        }
+      }
+      _quietStart = data['quietHoursStart']?.toString() ?? _quietStart;
+      _quietEnd = data['quietHoursEnd']?.toString() ?? _quietEnd;
+    } catch (e) { _status = 'Chargement impossible : $e'; }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _pickTime(bool start) async {
+    final parts = (start ? _quietStart : _quietEnd).split(':');
+    final initial = TimeOfDay(hour: int.tryParse(parts[0]) ?? (start ? 21 : 7),
+      minute: parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0);
+    final picked = await showTimePicker(context: context, initialTime: initial);
+    if (picked != null) setState(() {
+      final value = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+      if (start) { _quietStart = value; } else { _quietEnd = value; }
+    });
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() { _saving = true; _status = null; });
+    try {
+      await _ref.set({
+        'frequency': 'balanced', 'categories': Map<String, bool>.from(_categories),
+        'quietHoursStart': _quietStart, 'quietHoursEnd': _quietEnd,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      setState(() => _status = 'Préférences enregistrées.');
+    } catch (e) { setState(() => _status = 'Enregistrement impossible : $e'); }
+    finally { if (mounted) setState(() => _saving = false); }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Préférences de notification')),
+    body: _loading ? const Center(child: CircularProgressIndicator()) : ListView(padding: const EdgeInsets.all(16), children: [
+      const Text('Fréquence : équilibrée', style: TextStyle(fontWeight: FontWeight.bold)),
+      const Text('Les rappels doivent rester utiles et éviter les répétitions.', style: TextStyle(color: Colors.white70)),
+      const SizedBox(height: 12),
+      ..._categories.entries.map((entry) => SwitchListTile(
+        title: Text({'quests':'Quêtes','courses':'Cours et révisions','events':'Événements','system':'Annonces système'}[entry.key]!),
+        value: entry.value, onChanged: (value) => setState(() => _categories[entry.key] = value),
+      )),
+      const Divider(),
+      const Text('HEURES DE SILENCE', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB45CFF))),
+      ListTile(title: Text('Début : $_quietStart'), trailing: TextButton(onPressed: () => _pickTime(true), child: const Text('Modifier'))),
+      ListTile(title: Text('Fin : $_quietEnd'), trailing: TextButton(onPressed: () => _pickTime(false), child: const Text('Modifier'))),
+      if (_status != null) Text(_status!),
+      FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Enregistrement…' : 'Enregistrer')),
+    ]),
+  );
 }
