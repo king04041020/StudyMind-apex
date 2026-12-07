@@ -1,0 +1,405 @@
+import 'dart:math' as math;
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+
+const _founderUid = 'npOeGPmuHXQtQbkJZqcJwWz71y62';
+const _guardianElements = <String, int>{
+  'Feu': 18, 'Eau': 16, 'Glace': 15, 'Foudre': 12, 'Terre': 11,
+  'Vent': 10, 'Lumière': 7, 'Ténèbres': 5, 'Nature': 4, 'Arcanique': 2,
+};
+
+class GuardianHubPage extends StatefulWidget {
+  const GuardianHubPage({super.key});
+  @override
+  State<GuardianHubPage> createState() => _GuardianHubPageState();
+}
+
+class _GuardianHubPageState extends State<GuardianHubPage> {
+  bool _busy = false;
+  String? _message;
+  String? _error;
+  final _random = math.Random.secure();
+
+  String get _uid => FirebaseAuth.instance.currentUser!.uid;
+  bool get _isFounder => _uid == _founderUid;
+  DocumentReference<Map<String, dynamic>> get _state =>
+      FirebaseFirestore.instance.collection('users').doc(_uid)
+          .collection('guardianState').doc('main');
+  DocumentReference<Map<String, dynamic>> get _identity =>
+      FirebaseFirestore.instance.collection('users').doc(_uid)
+          .collection('systemIdentity').doc('main');
+
+  Future<Map<String, dynamic>> _initialState() async {
+    final identity = await _identity.get();
+    final species = identity.data()?['guardian']?.toString() ?? 'Dragon';
+    return {
+      'species': species,
+      // The onboarding roulette already consumed the ordinary user's species draw.
+      'speciesDraws': 1,
+      'elements': <String>[],
+      'elementCount': 1,
+      'elementDraws': 0,
+      'numberOfElementsDraws': 0,
+      'bonusSpeciesDraws': 0,
+      'bonusElementDraws': 0,
+      'bonusNumberDraws': 0,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+  }
+
+  Future<void> _run(String label, Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() { _busy = true; _message = null; _error = null; });
+    try {
+      await action();
+      if (mounted) setState(() => _message = label);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _drawSpecies() => _run('Tirage du Gardien effectué.', () async {
+    const species = ['Dragon', 'Phénix', 'Griffon'];
+    await FirebaseFirestore.instance.runTransaction((tx) async {
+      final snap = await tx.get(_state);
+      final data = snap.data() ?? await _initialState();
+      final used = (data['speciesDraws'] as num?)?.toInt() ?? 1;
+      final bonus = (data['bonusSpeciesDraws'] as num?)?.toInt() ?? 0;
+      if (!_isFounder && used >= 1 + bonus) throw Exception('Ton tirage de forme est déjà utilisé.');
+      final next = species[_random.nextInt(species.length)];
+      final updated = {...data, 'species': next, 'speciesDraws': used + 1,
+        'updatedAt': FieldValue.serverTimestamp()};
+      if (snap.exists) { tx.update(_state, updated); } else { tx.set(_state, updated); }
+    });
+  });
+
+  Future<void> _drawElementCount() => _run('Nombre d’éléments tiré.', () async {
+    await FirebaseFirestore.instance.runTransaction((tx) async {
+      final snap = await tx.get(_state);
+      final data = snap.data() ?? await _initialState();
+      final used = (data['numberOfElementsDraws'] as num?)?.toInt() ?? 0;
+      final bonus = (data['bonusNumberDraws'] as num?)?.toInt() ?? 0;
+      if (!_isFounder && used >= 3 + bonus) throw Exception('Tu as utilisé tes 3 tirages du nombre d’éléments.');
+      final count = _random.nextInt(100) < 5 ? 2 : 1;
+      final updated = {...data, 'elementCount': count,
+        'numberOfElementsDraws': used + 1, 'elements': <String>[],
+        'updatedAt': FieldValue.serverTimestamp()};
+      if (snap.exists) { tx.update(_state, updated); } else { tx.set(_state, updated); }
+    });
+  });
+
+  String _weightedElement(Set<String> excluded) {
+    final available = _guardianElements.entries.where((e) => !excluded.contains(e.key)).toList();
+    final total = available.fold<int>(0, (sum, e) => sum + e.value);
+    var pick = _random.nextInt(total);
+    for (final entry in available) {
+      pick -= entry.value;
+      if (pick < 0) return entry.key;
+    }
+    return available.last.key;
+  }
+
+  Future<void> _drawElements() => _run('Tirage élémentaire effectué.', () async {
+    await FirebaseFirestore.instance.runTransaction((tx) async {
+      final snap = await tx.get(_state);
+      final data = snap.data() ?? await _initialState();
+      final used = (data['elementDraws'] as num?)?.toInt() ?? 0;
+      final bonus = (data['bonusElementDraws'] as num?)?.toInt() ?? 0;
+      if (!_isFounder && used >= 3 + bonus) throw Exception('Tu as utilisé tes 3 tirages élémentaires.');
+      final count = ((data['elementCount'] as num?)?.toInt() ?? 1).clamp(1, 2);
+      final chosen = <String>{};
+      while (chosen.length < count) { chosen.add(_weightedElement(chosen)); }
+      final updated = {...data, 'elements': chosen.toList(),
+        'elementDraws': used + 1, 'updatedAt': FieldValue.serverTimestamp()};
+      if (snap.exists) { tx.update(_state, updated); } else { tx.set(_state, updated); }
+    });
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (FirebaseAuth.instance.currentUser == null) {
+      return const Center(child: Text('Connecte-toi pour accéder à ton Gardien.'));
+    }
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _state.snapshots(),
+      builder: (context, snapshot) {
+        final data = snapshot.data?.data() ?? <String, dynamic>{};
+        final species = data['species']?.toString() ?? 'Chargement…';
+        final elements = (data['elements'] as List?)?.map((e) => e.toString()).toList() ?? <String>[];
+        final count = (data['elementCount'] as num?)?.toInt() ?? 1;
+        final speciesUsed = (data['speciesDraws'] as num?)?.toInt() ?? 1;
+        final elementUsed = (data['elementDraws'] as num?)?.toInt() ?? 0;
+        final numberUsed = (data['numberOfElementsDraws'] as num?)?.toInt() ?? 0;
+        final speciesBonus = (data['bonusSpeciesDraws'] as num?)?.toInt() ?? 0;
+        final elementBonus = (data['bonusElementDraws'] as num?)?.toInt() ?? 0;
+        final numberBonus = (data['bonusNumberDraws'] as num?)?.toInt() ?? 0;
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Text('GARDIEN', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 2)),
+            const Text('Ton compagnon • ton identité • ton évolution', style: TextStyle(color: Colors.white70)),
+            const SizedBox(height: 16),
+            Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [
+              const Icon(Icons.shield_moon, size: 64, color: Color(0xFFFFC83D)),
+              Text(species, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.bold)),
+              Text(elements.isEmpty ? 'Aucun élément attribué' : elements.join(' + '),
+                style: const TextStyle(color: Color(0xFFB45CFF), fontSize: 18, fontWeight: FontWeight.bold)),
+              Text('Affinité : $count élément(s)'),
+            ]))),
+            if (_message != null) _notice(_message!, Colors.greenAccent),
+            if (_error != null) _notice(_error!, Colors.redAccent),
+            const SizedBox(height: 8),
+            _drawCard('Forme du Gardien', 'Dragon • Phénix • Griffon',
+              'Tirages : ${_isFounder ? 'Illimités' : '$speciesUsed / ${1 + speciesBonus}'}',
+              _drawSpecies, !_isFounder && speciesUsed >= 1 + speciesBonus),
+            _drawCard('Nombre d’éléments', '95 % : un élément • 5 % : deux éléments',
+              'Tirages : ${_isFounder ? 'Illimités' : '$numberUsed / ${3 + numberBonus}'}',
+              _drawElementCount, !_isFounder && numberUsed >= 3 + numberBonus),
+            _drawCard('Éléments', 'Feu, Eau, Glace, Foudre, Terre, Vent, Lumière, Ténèbres, Nature, Arcanique',
+              'Tirages : ${_isFounder ? 'Illimités' : '$elementUsed / ${3 + elementBonus}'}',
+              _drawElements, !_isFounder && elementUsed >= 3 + elementBonus),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(onPressed: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const SpecialCodePage())),
+              icon: const Icon(Icons.confirmation_number_outlined), label: const Text('Codes spéciaux')),
+            OutlinedButton.icon(onPressed: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const KavelyntNotificationsPage())),
+              icon: const Icon(Icons.notifications_active_outlined), label: const Text('Notifications')),
+            if (_isFounder) FilledButton.icon(onPressed: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const GuardianCommandCenterPage())),
+              icon: const Icon(Icons.admin_panel_settings), label: const Text('Centre de commandement')),
+            if (_busy) const LinearProgressIndicator(),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _notice(String text, Color color) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Text(text, style: TextStyle(color: color)),
+  );
+
+  Widget _drawCard(String title, String description, String count, VoidCallback action, bool disabled) =>
+    Card(child: ListTile(
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+      subtitle: Text('$description\n$count'),
+      isThreeLine: true,
+      trailing: FilledButton(onPressed: _busy || disabled ? null : action,
+        child: const Text('Tirer')),
+    ));
+}
+
+class SpecialCodePage extends StatefulWidget {
+  const SpecialCodePage({super.key});
+  @override
+  State<SpecialCodePage> createState() => _SpecialCodePageState();
+}
+class _SpecialCodePageState extends State<SpecialCodePage> {
+  final _controller = TextEditingController();
+  bool _busy = false;
+  String? _result;
+  String? _error;
+  String get _uid => FirebaseAuth.instance.currentUser!.uid;
+
+  Future<void> _redeem() async {
+    final code = _controller.text.trim().toLowerCase();
+    if (code.isEmpty || _busy) return;
+    setState(() { _busy = true; _error = null; _result = null; });
+    try {
+      final db = FirebaseFirestore.instance;
+      final codeRef = db.collection('systemCodes').doc(code);
+      final redemptionRef = db.collection('users').doc(_uid).collection('codeRedemptions').doc(code);
+      final stateRef = db.collection('users').doc(_uid).collection('guardianState').doc('main');
+      await db.runTransaction((tx) async {
+        final codeSnap = await tx.get(codeRef);
+        final redemption = await tx.get(redemptionRef);
+        final stateSnap = await tx.get(stateRef);
+        if (!codeSnap.exists) throw Exception('Code inconnu.');
+        if (redemption.exists) throw Exception('Ce code a déjà été utilisé sur ton compte.');
+        final data = codeSnap.data()!;
+        final now = DateTime.now();
+        if (data['active'] != true) throw Exception('Ce code est désactivé.');
+        final start = (data['startsAt'] as Timestamp?)?.toDate();
+        final end = (data['expiresAt'] as Timestamp?)?.toDate();
+        if (start != null && now.isBefore(start)) throw Exception('Ce code n’est pas encore actif.');
+        if (end != null && now.isAfter(end)) throw Exception('Ce code a expiré.');
+        final maxUses = (data['maxUses'] as num?)?.toInt() ?? 0;
+        final totalUses = (data['totalUses'] as num?)?.toInt() ?? 0;
+        if (maxUses > 0 && totalUses >= maxUses) throw Exception('Le nombre maximal d’utilisations est atteint.');
+        final audience = data['audience']?.toString() ?? 'all';
+        if (audience == 'founder' && _uid != _founderUid) throw Exception('Ce code est réservé au fondateur.');
+        if (audience == 'users' && _uid == _founderUid) throw Exception('Ce code est réservé aux autres utilisateurs.');
+        final state = stateSnap.data() ?? <String, dynamic>{};
+        final benefit = data['benefit']?.toString() ?? 'reset_all';
+        final updated = {...state};
+        if (benefit == 'reset_all' || benefit == 'reset_species') updated['speciesDraws'] = 0;
+        if (benefit == 'reset_all' || benefit == 'reset_elements') updated['elementDraws'] = 0;
+        if (benefit == 'reset_all' || benefit == 'reset_number') updated['numberOfElementsDraws'] = 0;
+        if (benefit == 'bonus_species') updated['bonusSpeciesDraws'] = ((state['bonusSpeciesDraws'] as num?)?.toInt() ?? 0) + 1;
+        if (benefit == 'bonus_elements') updated['bonusElementDraws'] = ((state['bonusElementDraws'] as num?)?.toInt() ?? 0) + 1;
+        if (benefit == 'bonus_number') updated['bonusNumberDraws'] = ((state['bonusNumberDraws'] as num?)?.toInt() ?? 0) + 1;
+        updated['updatedAt'] = FieldValue.serverTimestamp();
+        if (stateSnap.exists) { tx.update(stateRef, updated); } else { tx.set(stateRef, {...await _initialStateForCode(db, _uid), ...updated}); }
+        tx.update(codeRef, {'totalUses': totalUses + 1});
+        tx.create(redemptionRef, {'codeId': code, 'benefit': benefit, 'redeemedAt': FieldValue.serverTimestamp()});
+      });
+      setState(() => _result = 'Code activé. Son avantage est enregistré sur ton compte.');
+    } catch (e) {
+      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<Map<String, dynamic>> _initialStateForCode(FirebaseFirestore db, String uid) async {
+    final identity = await db.collection('users').doc(uid).collection('systemIdentity').doc('main').get();
+    return {'species': identity.data()?['guardian']?.toString() ?? 'Dragon',
+      'speciesDraws': 1, 'elements': <String>[], 'elementCount': 1,
+      'elementDraws': 0, 'numberOfElementsDraws': 0,
+      'bonusSpeciesDraws': 0, 'bonusElementDraws': 0, 'bonusNumberDraws': 0};
+  }
+
+  @override
+  void dispose() { _controller.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Codes spéciaux')),
+    body: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
+      const Text('Saisis un code créé par le fondateur pour activer un avantage.'),
+      const SizedBox(height: 14),
+      TextField(controller: _controller, textCapitalization: TextCapitalization.none,
+        decoration: const InputDecoration(labelText: 'Code spécial', border: OutlineInputBorder())),
+      const SizedBox(height: 12),
+      SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _redeem,
+        child: Text(_busy ? 'Vérification…' : 'Activer le code'))),
+      if (_result != null) Text(_result!, style: const TextStyle(color: Colors.greenAccent)),
+      if (_error != null) Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+    ])),
+  );
+}
+
+class GuardianCommandCenterPage extends StatefulWidget {
+  const GuardianCommandCenterPage({super.key});
+  @override
+  State<GuardianCommandCenterPage> createState() => _GuardianCommandCenterPageState();
+}
+class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
+  final _code = TextEditingController();
+  final _announcement = TextEditingController();
+  String _benefit = 'reset_all';
+  String _audience = 'all';
+  int _maxUses = 100;
+  bool _busy = false;
+  String? _status;
+  bool get _founder => FirebaseAuth.instance.currentUser?.uid == _founderUid;
+
+  Future<void> _createCode() async {
+    if (!_founder || _code.text.trim().isEmpty || _busy) return;
+    setState(() { _busy = true; _status = null; });
+    try {
+      final id = _code.text.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_-]'), '');
+      if (id.length < 4 || id.length > 40) throw Exception('Le code doit contenir 4 à 40 caractères.');
+      await FirebaseFirestore.instance.collection('systemCodes').doc(id).set({
+        'codeId': id, 'benefit': _benefit, 'audience': _audience,
+        'active': true, 'maxUses': _maxUses, 'totalUses': 0,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      setState(() => _status = 'Code $id créé.');
+      _code.clear();
+    } catch (e) { setState(() => _status = e.toString()); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  Future<void> _publishAnnouncement() async {
+    if (!_founder || _announcement.text.trim().isEmpty || _busy) return;
+    setState(() { _busy = true; _status = null; });
+    try {
+      await FirebaseFirestore.instance.collection('systemAnnouncements').add({
+        'message': _announcement.text.trim().substring(0, math.min(1200, _announcement.text.trim().length)),
+        'active': true, 'createdAt': FieldValue.serverTimestamp(),
+        'createdBy': FirebaseAuth.instance.currentUser!.uid,
+      });
+      _announcement.clear();
+      setState(() => _status = 'Annonce publiée dans la boîte de notifications KAVELYNT.');
+    } catch (e) { setState(() => _status = e.toString()); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  @override
+  void dispose() { _code.dispose(); _announcement.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    if (!_founder) return const Scaffold(body: Center(child: Text('Accès réservé au fondateur.')));
+    return Scaffold(appBar: AppBar(title: const Text('Centre de commandement')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        const Text('CODES SPÉCIAUX', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB45CFF))),
+        TextField(controller: _code, decoration: const InputDecoration(labelText: 'Identifiant du code')),
+        DropdownButtonFormField<String>(value: _benefit, decoration: const InputDecoration(labelText: 'Avantage'),
+          items: const [
+            DropdownMenuItem(value: 'reset_all', child: Text('Réinitialiser tous les tirages')),
+            DropdownMenuItem(value: 'reset_species', child: Text('Réinitialiser tirage de forme')),
+            DropdownMenuItem(value: 'reset_elements', child: Text('Réinitialiser tirages élémentaires')),
+            DropdownMenuItem(value: 'reset_number', child: Text('Réinitialiser tirages du nombre d’éléments')),
+            DropdownMenuItem(value: 'bonus_species', child: Text('Bonus : un tirage de forme')),
+            DropdownMenuItem(value: 'bonus_elements', child: Text('Bonus : un tirage élémentaire')),
+            DropdownMenuItem(value: 'bonus_number', child: Text('Bonus : un tirage du nombre d’éléments')),
+          ], onChanged: (v) { if (v != null) setState(() => _benefit = v); }),
+        DropdownButtonFormField<String>(value: _audience, decoration: const InputDecoration(labelText: 'Public'),
+          items: const [DropdownMenuItem(value: 'all', child: Text('Tous')), DropdownMenuItem(value: 'users', child: Text('Utilisateurs')), DropdownMenuItem(value: 'founder', child: Text('Fondateur'))],
+          onChanged: (v) { if (v != null) setState(() => _audience = v); }),
+        DropdownButtonFormField<int>(value: _maxUses, decoration: const InputDecoration(labelText: 'Nombre maximal d’utilisations'),
+          items: const [1, 10, 25, 50, 100, 500, 1000].map((v) => DropdownMenuItem(value: v, child: Text('$v'))).toList(),
+          onChanged: (v) { if (v != null) setState(() => _maxUses = v); }),
+        FilledButton(onPressed: _busy ? null : _createCode, child: const Text('Créer le code')),
+        const Divider(height: 28),
+        const Text('ANNONCE GLOBALE', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB45CFF))),
+        TextField(controller: _announcement, maxLines: 4, maxLength: 1200,
+          decoration: const InputDecoration(labelText: 'Message à tous les utilisateurs')),
+        FilledButton(onPressed: _busy ? null : _publishAnnouncement, child: const Text('Publier l’annonce')),
+        if (_status != null) Padding(padding: const EdgeInsets.all(8), child: Text(_status!)),
+        const Divider(height: 28),
+        const Text('HISTORIQUE DES CODES'),
+        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance.collection('systemCodes').orderBy('createdAt', descending: true).limit(30).snapshots(),
+          builder: (context, snapshot) {
+            if (!snapshot.hasData) return const LinearProgressIndicator();
+            return Column(children: snapshot.data!.docs.map((doc) {
+              final d = doc.data();
+              return ListTile(title: Text(doc.id), subtitle: Text('${d['benefit']} • ${d['totalUses'] ?? 0}/${d['maxUses'] ?? '∞'}'),
+                trailing: Switch(value: d['active'] == true, onChanged: (v) => doc.reference.update({'active': v})));
+            }).toList());
+          },
+        ),
+      ]),
+    );
+  }
+}
+
+class KavelyntNotificationsPage extends StatelessWidget {
+  const KavelyntNotificationsPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return const Scaffold(body: Center(child: Text('Connexion requise.')));
+    return Scaffold(appBar: AppBar(title: const Text('Notifications')),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance.collection('systemAnnouncements')
+          .where('active', isEqualTo: true).orderBy('createdAt', descending: true).limit(50).snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return Center(child: Text('Notifications indisponibles : ${snapshot.error}'));
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          if (snapshot.data!.docs.isEmpty) return const Center(child: Text('Aucune notification pour le moment.'));
+          return ListView(children: snapshot.data!.docs.map((doc) => Card(child: ListTile(
+            leading: const Icon(Icons.notifications_active_outlined),
+            title: Text(doc.data()['message']?.toString() ?? ''),
+            subtitle: Text((doc.data()['createdAt'] as Timestamp?)?.toDate().toLocal().toString() ?? ''),
+          ))).toList());
+        },
+      ),
+    );
+  }
+}
