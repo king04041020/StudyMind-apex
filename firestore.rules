@@ -132,6 +132,39 @@ service cloud.firestore {
               && request.resource.data.lastRedeemedCode is string
               && existsAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode))
               && getAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode)).data.codeId == request.resource.data.lastRedeemedCode
+              && (
+                (getAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode)).data.benefit == 'reset_all'
+                  && request.resource.data.speciesDraws == 0
+                  && request.resource.data.elementDraws == 0
+                  && request.resource.data.numberOfElementsDraws == 0
+                  && request.resource.data.bonusSpeciesDraws == resource.data.bonusSpeciesDraws
+                  && request.resource.data.bonusElementDraws == resource.data.bonusElementDraws
+                  && request.resource.data.bonusNumberDraws == resource.data.bonusNumberDraws)
+                || (getAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode)).data.benefit == 'reset_species'
+                  && request.resource.data.speciesDraws == 0
+                  && request.resource.data.elementDraws == resource.data.elementDraws
+                  && request.resource.data.numberOfElementsDraws == resource.data.numberOfElementsDraws)
+                || (getAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode)).data.benefit == 'reset_elements'
+                  && request.resource.data.elementDraws == 0
+                  && request.resource.data.speciesDraws == resource.data.speciesDraws
+                  && request.resource.data.numberOfElementsDraws == resource.data.numberOfElementsDraws)
+                || (getAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode)).data.benefit == 'reset_number'
+                  && request.resource.data.numberOfElementsDraws == 0
+                  && request.resource.data.speciesDraws == resource.data.speciesDraws
+                  && request.resource.data.elementDraws == resource.data.elementDraws)
+                || (getAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode)).data.benefit == 'bonus_species'
+                  && request.resource.data.bonusSpeciesDraws == resource.data.bonusSpeciesDraws + 1
+                  && request.resource.data.bonusElementDraws == resource.data.bonusElementDraws
+                  && request.resource.data.bonusNumberDraws == resource.data.bonusNumberDraws)
+                || (getAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode)).data.benefit == 'bonus_elements'
+                  && request.resource.data.bonusElementDraws == resource.data.bonusElementDraws + 1
+                  && request.resource.data.bonusSpeciesDraws == resource.data.bonusSpeciesDraws
+                  && request.resource.data.bonusNumberDraws == resource.data.bonusNumberDraws)
+                || (getAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode)).data.benefit == 'bonus_number'
+                  && request.resource.data.bonusNumberDraws == resource.data.bonusNumberDraws + 1
+                  && request.resource.data.bonusSpeciesDraws == resource.data.bonusSpeciesDraws
+                  && request.resource.data.bonusElementDraws == resource.data.bonusElementDraws)
+              )
             )
           );
         allow delete: if false;
