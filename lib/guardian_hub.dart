@@ -415,6 +415,21 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
             }).toList());
           },
         ),
+        const Divider(height: 28),
+        const Text('HISTORIQUE DES ANNONCES ET LECTURES'),
+        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance.collection('systemAnnouncements').orderBy('createdAt', descending: true).limit(30).snapshots(),
+          builder: (context, snapshot) {
+            if (!snapshot.hasData) return const LinearProgressIndicator();
+            return Column(children: snapshot.data!.docs.map((doc) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: doc.reference.collection('reads').snapshots(),
+              builder: (context, reads) => ListTile(
+                title: Text(doc.data()['message']?.toString() ?? ''),
+                subtitle: Text('${reads.data?.docs.length ?? 0} compte(s) ont ouvert cette annonce'),
+              ),
+            )).toList());
+          },
+        ),
       ]),
     );
   }
@@ -438,6 +453,12 @@ class KavelyntNotificationsPage extends StatelessWidget {
             leading: const Icon(Icons.notifications_active_outlined),
             title: Text(doc.data()['message']?.toString() ?? ''),
             subtitle: Text((doc.data()['createdAt'] as Timestamp?)?.toDate().toLocal().toString() ?? ''),
+            onTap: () async {
+              final receipt = doc.reference.collection('reads').doc(uid);
+              if (!(await receipt.get()).exists) {
+                await receipt.set({'uid': uid, 'readAt': FieldValue.serverTimestamp()});
+              }
+            },
           ))).toList());
         },
       ),
