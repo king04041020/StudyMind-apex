@@ -1,9 +1,32 @@
+import 'dart:convert';
 import 'dart:math' as math;
+import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 const _founderUid = 'npOeGPmuHXQtQbkJZqcJwWz71y62';
+
+Future<bool> _fetchFounderStatus() async {
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) return false;
+  try {
+    final token = await user.getIdToken();
+    if (token == null || token.isEmpty) return false;
+    final response = await http.post(
+      Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/founder/status'),
+      headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
+      body: '{}',
+    ).timeout(const Duration(seconds: 12));
+    if (response.statusCode != 200) return false;
+    final data = jsonDecode(response.body);
+    return data is Map && data['isFounder'] == true;
+  } catch (_) {
+    return false;
+  }
+}
+
+
 const _guardianElements = <String, int>{
   'Feu': 18, 'Eau': 16, 'Glace': 15, 'Foudre': 12, 'Terre': 11,
   'Vent': 10, 'Lumière': 7, 'Ténèbres': 5, 'Nature': 4, 'Arcanique': 2,
@@ -17,6 +40,8 @@ class GuardianHubPage extends StatefulWidget {
 
 class _GuardianHubPageState extends State<GuardianHubPage> {
   bool _busy = false;
+  bool _isFounder = false;
+  bool _checkingFounder = true;
   String? _message;
   String? _error;
   final _random = math.Random.secure();
@@ -25,6 +50,12 @@ class _GuardianHubPageState extends State<GuardianHubPage> {
   void initState() {
     super.initState();
     _ensureGuardianState();
+    _loadFounderStatus();
+  }
+
+  Future<void> _loadFounderStatus() async {
+    final status = await _fetchFounderStatus();
+    if (mounted) setState(() { _isFounder = status; _checkingFounder = false; });
   }
 
   Future<void> _ensureGuardianState() async {
@@ -41,7 +72,6 @@ class _GuardianHubPageState extends State<GuardianHubPage> {
   }
 
   String get _uid => FirebaseAuth.instance.currentUser!.uid;
-  bool get _isFounder => _uid == _founderUid;
   DocumentReference<Map<String, dynamic>> get _state =>
       FirebaseFirestore.instance.collection('users').doc(_uid)
           .collection('guardianState').doc('main');
@@ -319,7 +349,19 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
   final _targetUids = TextEditingController();
   bool _busy = false;
   String? _status;
-  bool get _founder => FirebaseAuth.instance.currentUser?.uid == _founderUid;
+  bool _founder = false;
+  bool _checkingFounder = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _verifyFounder();
+  }
+
+  Future<void> _verifyFounder() async {
+    final status = await _fetchFounderStatus();
+    if (mounted) setState(() { _founder = status; _checkingFounder = false; });
+  }
 
   Future<void> _createCode() async {
     if (!_founder || _code.text.trim().isEmpty || _busy) return;
@@ -370,6 +412,7 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
   void dispose() { _code.dispose(); _announcement.dispose(); _targetUids.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext context) {
+    if (_checkingFounder) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (!_founder) return const Scaffold(body: Center(child: Text('Accès réservé au fondateur.')));
     return Scaffold(appBar: AppBar(title: const Text('Centre de commandement')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
