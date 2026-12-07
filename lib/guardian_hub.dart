@@ -242,7 +242,7 @@ class _SpecialCodePageState extends State<SpecialCodePage> {
         if (benefit == 'bonus_species') updated['bonusSpeciesDraws'] = ((state['bonusSpeciesDraws'] as num?)?.toInt() ?? 0) + 1;
         if (benefit == 'bonus_elements') updated['bonusElementDraws'] = ((state['bonusElementDraws'] as num?)?.toInt() ?? 0) + 1;
         if (benefit == 'bonus_number') updated['bonusNumberDraws'] = ((state['bonusNumberDraws'] as num?)?.toInt() ?? 0) + 1;
-        updated['updatedAt'] = FieldValue.serverTimestamp();
+        updated['lastRedeemedCode'] = code;\n        updated['updatedAt'] = FieldValue.serverTimestamp();
         if (stateSnap.exists) { tx.update(stateRef, updated); } else { tx.set(stateRef, {...await _initialStateForCode(db, _uid), ...updated}); }
         tx.update(codeRef, {'totalUses': totalUses + 1});
         tx.create(redemptionRef, {'codeId': code, 'benefit': benefit, 'redeemedAt': FieldValue.serverTimestamp()});
