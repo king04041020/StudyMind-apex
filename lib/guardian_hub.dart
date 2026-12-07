@@ -325,6 +325,8 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
     if (!_founder || _code.text.trim().isEmpty || _busy) return;
     setState(() { _busy = true; _status = null; });
     try {
+      if (_startsAt != null && _expiresAt != null && _expiresAt!.isBefore(_startsAt!)) throw Exception('La date d’expiration doit être après la date de début.');
+      if (_audience == 'selected' && _targetUids.text.trim().isEmpty) throw Exception('Ajoute au moins un UID autorisé.');
       final id = _code.text.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_-]'), '');
       if (id.length < 4 || id.length > 40) throw Exception('Le code doit contenir 4 à 40 caractères.');
       await FirebaseFirestore.instance.collection('systemCodes').doc(id).set({
@@ -333,7 +335,7 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
         'perAccountLimit': 1,
         'startsAt': _startsAt == null ? null : Timestamp.fromDate(_startsAt!),
         'expiresAt': _expiresAt == null ? null : Timestamp.fromDate(_expiresAt!),
-        'allowedUserIds': _audience == 'selected' ? _targetUids.text.split(RegExp(r'[,;\\s]+')).where((v) => v.trim().isNotEmpty).map((v) => v.trim()).toList() : <String>[],
+        'allowedUserIds': _audience == 'selected' ? _targetUids.text.split(RegExp(r'[,;\s]+')).where((v) => v.trim().isNotEmpty).map((v) => v.trim()).toList() : <String>[],
         'createdAt': FieldValue.serverTimestamp(),
       });
       setState(() => _status = 'Code $id créé.');
@@ -389,6 +391,10 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
         DropdownButtonFormField<int>(value: _maxUses, decoration: const InputDecoration(labelText: 'Nombre maximal d’utilisations'),
           items: const [1, 10, 25, 50, 100, 500, 1000].map((v) => DropdownMenuItem(value: v, child: Text('$v'))).toList(),
           onChanged: (v) { if (v != null) setState(() => _maxUses = v); }),
+        ListTile(title: Text('Début : ${_startsAt?.toIso8601String().substring(0, 10) ?? 'Immédiat'}'), trailing: TextButton(onPressed: () => _pickDate(true), child: const Text('Définir'))),
+        ListTile(title: Text('Expiration : ${_expiresAt?.toIso8601String().substring(0, 10) ?? 'Aucune'}'), trailing: TextButton(onPressed: () => _pickDate(false), child: const Text('Définir'))),
+        if (_audience == 'selected') TextField(controller: _targetUids, decoration: const InputDecoration(labelText: 'UID autorisés (séparés par virgule)')),
+        const Text('Limite : une utilisation par compte.'),
         FilledButton(onPressed: _busy ? null : _createCode, child: const Text('Créer le code')),
         const Divider(height: 28),
         const Text('ANNONCE GLOBALE', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB45CFF))),
