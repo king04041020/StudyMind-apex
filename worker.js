@@ -68,7 +68,7 @@ export default {
     if (url.pathname === "/health" && request.method === "GET") {
       return respond({ status: "ok", service: "Kavelynt AI" });
     }
-    if (!["/api/chat", "/api/generate", "/api/translate-ui"].includes(url.pathname) || request.method !== "POST") {
+    if (!["/api/chat", "/api/generate", "/api/translate-ui", "/api/founder/status"].includes(url.pathname) || request.method !== "POST") {
       return respond({ error: "Route introuvable" }, 404);
     }
     try {
@@ -104,6 +104,12 @@ export default {
         } catch (limitError) {
           console.warn("Kavelynt limiter indisponible; requête autorisée", limitError);
         }
+      }
+
+      if (url.pathname === "/api/founder/status") {
+        const founderUid = String(env.STUDYMIND_FOUNDER_UID || "").trim();
+        if (!founderUid) return respond({ error: "Configuration du fondateur indisponible." }, 503);
+        return respond({ isFounder: user.localId === founderUid });
       }
 
       if (url.pathname === "/api/translate-ui") {
