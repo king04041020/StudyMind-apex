@@ -214,10 +214,13 @@ service cloud.firestore {
     match /systemAnnouncements/{announcementId} {
       allow read: if signedIn();
       allow create: if isFounder()
-        && request.resource.data.keys().hasOnly(['message', 'active', 'createdAt', 'createdBy'])
+        && request.resource.data.keys().hasOnly(['message', 'active', 'createdAt', 'createdBy', 'announcementType', 'startsAt', 'expiresAt'])
         && request.resource.data.message is string
         && request.resource.data.message.size() <= 1200
         && request.resource.data.active == true
+        && request.resource.data.announcementType in ['message', 'event']
+        && (!('startsAt' in request.resource.data) || request.resource.data.startsAt == null || request.resource.data.startsAt is timestamp)
+        && (!('expiresAt' in request.resource.data) || request.resource.data.expiresAt == null || request.resource.data.expiresAt is timestamp)
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt == request.time;
       allow update, delete: if isFounder();
