@@ -221,6 +221,15 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt == request.time;
       allow update, delete: if isFounder();
+      match /reads/{readerUid} {
+        allow read: if isFounder() || (signedIn() && request.auth.uid == readerUid);
+        allow create: if signedIn()
+          && request.auth.uid == readerUid
+          && request.resource.data.keys().hasOnly(['uid', 'readAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.readAt == request.time;
+        allow update, delete: if false;
+      }
     }
 
     match /adminAudit/{entryId} {
