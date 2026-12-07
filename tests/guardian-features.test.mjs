@@ -43,3 +43,18 @@ test("Founder status is checked against the Cloudflare Worker UID secret", async
   assert.match(worker, /user\.localId === founderUid/);
   assert.match(hub, /api\/founder\/status/);
 });
+
+test("Balanced notification preferences and read receipts are protected", () => {
+  assert.match(hub, /frequency': 'balanced'/);
+  assert.match(hub, /quietHoursStart/);
+  assert.match(hub, /notificationSettings/);
+  assert.match(rules, /match \/notificationSettings\//);
+  assert.match(rules, /match \/reads\/{readerUid}/);
+});
+
+test("Founder announcements can be scheduled as messages or events", () => {
+  assert.match(hub, /announcementType/);
+  assert.match(hub, /startsAt/);
+  assert.match(hub, /expiresAt/);
+  assert.match(rules, /announcementType in \['message', 'event'\]/);
+});
