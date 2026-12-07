@@ -183,10 +183,18 @@ service cloud.firestore {
             == get(/databases/$(database)/documents/systemCodes/$(codeId)).data.totalUses + 1
           && get(/databases/$(database)/documents/systemCodes/$(codeId)).data.totalUses
             < get(/databases/$(database)/documents/systemCodes/$(codeId)).data.maxUses
+          && (!('startsAt' in get(/databases/$(database)/documents/systemCodes/$(codeId)).data)
+            || get(/databases/$(database)/documents/systemCodes/$(codeId)).data.startsAt == null
+            || get(/databases/$(database)/documents/systemCodes/$(codeId)).data.startsAt <= request.time)
+          && (!('expiresAt' in get(/databases/$(database)/documents/systemCodes/$(codeId)).data)
+            || get(/databases/$(database)/documents/systemCodes/$(codeId)).data.expiresAt == null
+            || get(/databases/$(database)/documents/systemCodes/$(codeId)).data.expiresAt >= request.time)
           && (
             get(/databases/$(database)/documents/systemCodes/$(codeId)).data.audience == 'all'
             || (get(/databases/$(database)/documents/systemCodes/$(codeId)).data.audience == 'founder' && isFounder())
             || (get(/databases/$(database)/documents/systemCodes/$(codeId)).data.audience == 'users' && !isFounder())
+            || (get(/databases/$(database)/documents/systemCodes/$(codeId)).data.audience == 'selected'
+              && get(/databases/$(database)/documents/systemCodes/$(codeId)).data.allowedUserIds.hasAny([request.auth.uid]))
           );
         allow update, delete: if false;
       }
