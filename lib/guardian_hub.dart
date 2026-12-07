@@ -444,12 +444,13 @@ class KavelyntNotificationsPage extends StatelessWidget {
     return Scaffold(appBar: AppBar(title: const Text('Notifications')),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance.collection('systemAnnouncements')
-          .where('active', isEqualTo: true).orderBy('createdAt', descending: true).limit(50).snapshots(),
+          .orderBy('createdAt', descending: true).limit(50).snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) return Center(child: Text('Notifications indisponibles : ${snapshot.error}'));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-          if (snapshot.data!.docs.isEmpty) return const Center(child: Text('Aucune notification pour le moment.'));
-          return ListView(children: snapshot.data!.docs.map((doc) => Card(child: ListTile(
+          final announcements = snapshot.data!.docs.where((doc) => doc.data()['active'] == true).toList();
+          if (announcements.isEmpty) return const Center(child: Text('Aucune notification pour le moment.'));
+          return ListView(children: announcements.map((doc) => Card(child: ListTile(
             leading: const Icon(Icons.notifications_active_outlined),
             title: Text(doc.data()['message']?.toString() ?? ''),
             subtitle: Text((doc.data()['createdAt'] as Timestamp?)?.toDate().toLocal().toString() ?? ''),
