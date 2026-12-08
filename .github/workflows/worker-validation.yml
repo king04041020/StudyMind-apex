@@ -8,6 +8,7 @@ on:
       - "worker.js"
       - "wrangler.jsonc"
       - "lib/main.dart"
+      - "lib/app_text.dart"
       - "lib/guardian_hub.dart"
       - "firestore.rules"
       - "firebase.json"

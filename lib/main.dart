@@ -20,6 +20,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'guardian_hub.dart';
+import 'app_text.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,6 +37,7 @@ const Color deepBlue = Color(0xFF070311);
 const Color panelBlue = Color(0xFF140A2A);
 const Color kavelyntGold = Color(0xFFFFC83D);
 const Color kavelyntPurple = Color(0xFF8B2CFF);
+const String _kavelyntFounderUid = 'npOeGPmuHXQtQbkJZqcJwWz71y62';
 
 const List<String> _uiTranslationCatalog = [
   "1. NOM DE TA MASCOTTE",
@@ -198,49 +200,128 @@ const List<String> _uiTranslationCatalog = [
   "Page {count} ajoutée",
   "{feature} : prévu dans une prochaine version.",
   "Matière « {name} » créée et enregistrée.",
+  "E — 0 PR\n",
+  "Gardien",
+  "Connecte-toi pour accéder à ton Gardien.",
+  "GARDIEN",
+  "Ton compagnon • ton identité • ton évolution",
+  "Codes spéciaux",
+  "Notifications",
+  "Centre de commandement",
+  "Tirer",
+  "Saisis un code créé par le fondateur pour activer un avantage.",
+  "Accès réservé au fondateur.",
+  "CODES SPÉCIAUX",
+  "Réinitialiser tous les tirages",
+  "Réinitialiser tirage de forme",
+  "Réinitialiser tirages élémentaires",
+  "Réinitialiser tirages du nombre d’éléments",
+  "Bonus : un tirage de forme",
+  "Bonus : un tirage élémentaire",
+  "Bonus : un tirage du nombre d’éléments",
+  "Tous",
+  "Utilisateurs",
+  "Fondateur",
+  "UID sélectionnés",
+  "Définir",
+  "Limite : une utilisation par compte.",
+  "Créer le code",
+  "ANNONCE GLOBALE",
+  "Annonce",
+  "Événement",
+  "Publier l’annonce",
+  "HISTORIQUE DES CODES",
+  "HISTORIQUE DES ANNONCES ET LECTURES",
+  "Connexion requise.",
+  "Aucune notification pour le moment.",
+  "Préférences de notification",
+  "Fréquence : équilibrée",
+  "Les rappels doivent rester utiles et éviter les répétitions.",
+  "HEURES DE SILENCE",
+  "Modifier",
+  "Générations : illimitées",
+  "Mode fondateur : générations de quêtes sans plafond. Chaque quête doit être réellement accomplie puis expliquée et chaque récompense est attribuée une seule fois.",
+  "Initialisation du Gardien impossible. Vérifie ta connexion puis réessaie.",
+  "Chargement du Gardien impossible. Vérifie ta connexion puis réessaie.",
+  "Affinité : {count} élément(s)",
+  "Début : {date}",
+  "Fin : {date}",
+  "{count} compte(s) ont ouvert cette annonce",
+  "Tirages : {count}",
+  "Illimités",
+  "Feu",
+  "Eau",
+  "Glace",
+  "Foudre",
+  "Terre",
+  "Vent",
+  "Lumière",
+  "Ténèbres",
+  "Nature",
+  "Arcanique",
+  "Dragon",
+  "Phénix",
+  "Griffon",
+  "Forme du Gardien",
+  "Dragon • Phénix • Griffon",
+  "Nombre d’éléments",
+  "95 % : un élément • 5 % : deux éléments",
+  "Éléments",
+  "Feu, Eau, Glace, Foudre, Terre, Vent, Lumière, Ténèbres, Nature, Arcanique",
+  "MISSION QUOTIDIENNE",
+  "Échauffement intellectuel",
+  "Mission accomplie.",
+  "Termine correctement un exercice.",
+  "TERMINÉE",
+  "+1 PR",
+  "Réalise la quête et explique ta réponse.",
+  "Mode fondateur : aucune limite de tirage ni de génération.",
+  "Code {code} créé.",
+  "Pouvoir du fondateur actif",
+  "Attribution définitive",
+  "Principale",
+  "Secondaire",
+  "Quête",
+  "E — 0 PR\nD — 50 PR\nC — 150 PR\nB — 350 PR\nA — 750 PR\nS — 1 500 PR\nSS — 3 000 PR\nSSS — 5 000 PR",
+  "Gardien : {guardian}",
+  "Tirage du Gardien effectué.",
+  "Nombre d’éléments tiré.",
+  "Tirage élémentaire effectué.",
+  "Illimité",
+  "Chapitres : {count}",
+  "Chapitres ({count}/5)",
+  "Sous-points {points} • Fiches {sheets} • Exercices {exercises} • PDF {pdf}",
+  "Fiches {sheets} • Photos {photos}",
+  "Sous-points {points}/7 • Fiches {sheets}/3 • Exercices {exercises}/3 • PDF {pdf}/3",
+  "Fiches {sheets}/2 • Photos {photos}",
+  "Traduction de l’interface impossible pour le moment : {error}",
+  "Quêtes IA : {error}",
+  "Matière créée sur cet appareil ; synchronisation à réessayer : {error}",
+  "Matière « {title} » créée à partir de {count} page(s).",
+  "Import des photos impossible : {error}",
+  "Téléchargement impossible : {error}",
+  "Feuille d’exercices impossible : {error}",
+  "Import impossible : {error}",
+  "Création de fiche impossible : {error}",
+  "Ajouter un chapitre • {name}",
+  "Ajouter un sous-point • {name}",
+  "Fiche IA • {name}",
+  "Supprimer {count} matière(s) sélectionnée(s) ? Cette action ne peut pas être annulée.",
+  "{count} matière(s) sélectionnée(s)",
+  "Supprimer {count} document(s) sélectionné(s) ?",
+  "Récompense : +{points} PR",
+  "QUÊTE SECRÈTE • {course}",
+  "Photo non enregistrée : {error}",
+  "Suppression impossible : {error}",
+  "Modification impossible : {error}",
+  "Préférence non enregistrée : {error}",
+  "Modification refusée : {error}",
+  "Pose une question à {assistantName}. Le contenu de ta matière sera transmis si disponible.",
+  "Kavelynt • {assistantName}",
+  "Notifications indisponibles : {error}",
+  "Expiration : {date}",
 ];
-Map<String, String> _activeUiTranslations = {};
-
-String _replaceUiTemplate(String source, String template, Map<String, String> values) {
-  var translated = _activeUiTranslations[template];
-  if (translated == null) return source;
-  values.forEach((key, value) { translated = translated!.replaceAll('{$key}', value); });
-  return translated!;
-}
-
-String _uiText(String value) {
-  final direct = _activeUiTranslations[value];
-  if (direct != null) return direct;
-  Match? match = RegExp(r'^(\d+) XP$').firstMatch(value);
-  if (match != null) return _replaceUiTemplate(value, '{points} XP', {'points': match.group(1)!});
-  match = RegExp(r'^(\d+) points de réussite$').firstMatch(value);
-  if (match != null) return _replaceUiTemplate(value, '{points} points de réussite', {'points': match.group(1)!});
-  match = RegExp(r'^CHASSEUR DE RANG (.+)$').firstMatch(value);
-  if (match != null) return _replaceUiTemplate(value, 'CHASSEUR DE RANG {rank}', {'rank': match.group(1)!});
-  match = RegExp(r'^Rang (.+)$').firstMatch(value);
-  if (match != null) return _replaceUiTemplate(value, 'Rang {rank}', {'rank': match.group(1)!});
-  match = RegExp(r'^(.+) • (.+)$').firstMatch(value);
-  if (match != null) return _replaceUiTemplate(value, '{assistantName} • {assistantStyle}', {'assistantName': match.group(1)!, 'assistantStyle': match.group(2)!});
-  match = RegExp(r'^(\d+) questions$').firstMatch(value);
-  if (match != null) return _replaceUiTemplate(value, '{count} questions', {'count': match.group(1)!});
-  match = RegExp(r'^Générations cette semaine : (\d+) / 3$').firstMatch(value);
-  if (match != null) return _replaceUiTemplate(value, 'Générations cette semaine : {count} / 3', {'count': match.group(1)!});
-  match = RegExp(r'^(.+) : \+(\d+) PR$').firstMatch(value);
-  if (match != null) return _replaceUiTemplate(value, '{label} : +{points} PR', {'label': _uiText(match.group(1)!), 'points': match.group(2)!});
-  match = RegExp(r'^Mascotte : (.+)$').firstMatch(value);
-  if (match != null) return _replaceUiTemplate(value, 'Mascotte : {mascot}', {'mascot': match.group(1)!});
-  match = RegExp(r'^Mascotte modifiée : (.+)$').firstMatch(value);
-  if (match != null) return _replaceUiTemplate(value, 'Mascotte modifiée : {mascot}', {'mascot': match.group(1)!});
-  match = RegExp(r'^Ton Gardien est le (.+)\.$').firstMatch(value);
-  if (match != null) return _replaceUiTemplate(value, 'Ton Gardien est le {guardian}.', {'guardian': match.group(1)!});
-  match = RegExp(r'^Page (\d+) ajoutée$').firstMatch(value);
-  if (match != null) return _replaceUiTemplate(value, 'Page {count} ajoutée', {'count': match.group(1)!});
-  match = RegExp(r'^(.+) : prévu dans une prochaine version\.$').firstMatch(value);
-  if (match != null) return _replaceUiTemplate(value, '{feature} : prévu dans une prochaine version.', {'feature': match.group(1)!});
-  match = RegExp(r'^Matière « (.+) » créée et enregistrée\.$').firstMatch(value);
-  if (match != null) return _replaceUiTemplate(value, 'Matière « {name} » créée et enregistrée.', {'name': match.group(1)!});
-  return value;
-}
+String _uiText(String value) => translateKavelyntUi(value);
 
 class KText extends StatelessWidget {
   const KText(
@@ -279,22 +360,25 @@ class KText extends StatelessWidget {
   final TextScaler? textScaler;
 
   @override
-  Widget build(BuildContext context) => Text(
-    _uiText(data),
-    style: style,
-    strutStyle: strutStyle,
-    textAlign: textAlign,
-    textDirection: textDirection,
-    locale: locale,
-    softWrap: softWrap,
-    overflow: overflow,
-    textScaleFactor: textScaleFactor,
-    maxLines: maxLines,
-    semanticsLabel: semanticsLabel,
-    textWidthBasis: textWidthBasis,
-    textHeightBehavior: textHeightBehavior,
-    selectionColor: selectionColor,
-    textScaler: textScaler,
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: kavelyntUiTranslationRevision,
+    builder: (context, revision, child) => Text(
+      translateKavelyntUi(data),
+      style: style,
+      strutStyle: strutStyle,
+      textAlign: textAlign,
+      textDirection: textDirection,
+      locale: locale,
+      softWrap: softWrap,
+      overflow: overflow,
+      textScaleFactor: textScaleFactor,
+      maxLines: maxLines,
+      semanticsLabel: semanticsLabel,
+      textWidthBasis: textWidthBasis,
+      textHeightBehavior: textHeightBehavior,
+      selectionColor: selectionColor,
+      textScaler: textScaler,
+    ),
   );
 }
 
@@ -305,7 +389,7 @@ Locale _localeForLanguage(String language) {
     'Deutsch': 'de', '한국어': 'ko', 'Русский': 'ru',
     '中文': 'zh', 'Lietuvių': 'lt', 'Polski': 'pl',
     'हिन्दी': 'hi', 'Ελληνικά': 'el', 'Türkçe': 'tr',
-    'Lingala': 'fr', 'Swahili': 'fr',
+    'Lingala': 'ln', 'Swahili': 'sw',
   };
   final code = codes[language] ?? 'fr';
   final supported = GlobalMaterialLocalizations.delegate.isSupported(Locale(code));
@@ -326,6 +410,7 @@ bool _hasPositiveAiVerdict(String output) {
 }
 
 // Kavelynt — application éducative personnalisée.
+// Founder access, Guardian state and shared UI locale corrections are covered by PR #14 regression checks.
 class KavelyntApp extends StatefulWidget {
   const KavelyntApp({super.key});
 
@@ -360,6 +445,8 @@ class _KavelyntAppState extends State<KavelyntApp> {
   Set<String> _completedQuestIds = {};
   String _questCycle = '';
   bool _questsLoading = false;
+
+  bool get _isFounder => FirebaseAuth.instance.currentUser?.uid == _kavelyntFounderUid;
 
   @override
   void initState() {
@@ -497,7 +584,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
       'type': type, 'course': course.name, 'content': content,
       'createdAt': DateTime.now().toIso8601String(),
     });
-    if (saved.length > 100) saved = saved.take(100).toList();
+    if (!_isFounder && saved.length > 100) saved = saved.take(100).toList();
     await prefs.setString('studyArtifacts', jsonEncode(saved));
 
     final user = FirebaseAuth.instance.currentUser;
@@ -645,7 +732,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      supportedLocales: const [Locale('ar'), Locale('de'), Locale('en'), Locale('es'), Locale('fr'), Locale('hi'), Locale('ja'), Locale('ko'), Locale('pl'), Locale('pt'), Locale('ru'), Locale('tr'), Locale('zh')],
+      supportedLocales: const [Locale('ar'), Locale('de'), Locale('el'), Locale('en'), Locale('es'), Locale('fr'), Locale('hi'), Locale('ja'), Locale('ko'), Locale('ln'), Locale('lt'), Locale('pl'), Locale('pt'), Locale('ru'), Locale('sw'), Locale('tr'), Locale('zh')],
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: scheme,
@@ -676,6 +763,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
                       onOpenQuests: () => _changeTab(2),
                     ),
                     _CoursesPage(
+                      isFounder: _isFounder,
                       courses: _courses,
                       onAdd: _addCourse,
                       onExercise: _openExercise,
@@ -694,7 +782,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
                     _QuestsPage(
                       dailyDone: _dailyQuestDone, quests: _aiQuests,
                       completedQuestIds: _completedQuestIds, loading: _questsLoading,
-                      generationsUsed: _questGenerationsThisWeek,
+                      generationsUsed: _questGenerationsThisWeek, isFounder: _isFounder,
                       onRefresh: _generateAiQuests, onVerifyQuest: _verifyAiQuest,
                     ),
                     const GuardianHubPage(),
@@ -762,7 +850,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
   void _changeLanguage(String language) {
     setState(() {
       _language = language;
-      _activeUiTranslations = {};
+      setKavelyntUiTranslations({});
     });
     _saveData();
     _loadUiTranslations(language);
@@ -770,7 +858,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
 
   Future<void> _loadUiTranslations(String language) async {
     if (language == 'Français') {
-      if (mounted) setState(() => _activeUiTranslations = {});
+      if (mounted) setState(() => setKavelyntUiTranslations({}));
       return;
     }
     final prefs = await SharedPreferences.getInstance();
@@ -781,8 +869,12 @@ class _KavelyntAppState extends State<KavelyntApp> {
         final decoded = jsonDecode(cached);
         if (decoded is Map) {
           final map = decoded.map((key, value) => MapEntry(key.toString(), value.toString()));
-          if (map.length >= _uiTranslationCatalog.length * 0.9) {
-            if (mounted && _language == language) setState(() => _activeUiTranslations = Map<String, String>.from(map));
+          final cacheComplete = _uiTranslationCatalog.every((key) =>
+              map[key] != null && map[key]!.trim().isNotEmpty);
+          if (cacheComplete) {
+            if (mounted && _language == language) {
+              setState(() => setKavelyntUiTranslations(Map<String, String>.from(map)));
+            }
             return;
           }
         }
@@ -818,7 +910,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
         map[_uiTranslationCatalog[i]] = value;
       }
       await prefs.setString(cacheKey, jsonEncode(map));
-      if (mounted && _language == language) setState(() => _activeUiTranslations = map);
+      if (mounted && _language == language) setState(() => setKavelyntUiTranslations(map));
     } catch (error) {
       debugPrint('Kavelynt UI translation failed: $error');
       if (mounted && _language == language) {
@@ -854,7 +946,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
       _questGenerationWeek = currentWeek;
       _questGenerationsThisWeek = 0;
     }
-    if (_questGenerationsThisWeek >= 3) {
+    if (!_isFounder && _questGenerationsThisWeek >= 3) {
       _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('Limite atteinte : 3 générations de quêtes IA par semaine.')));
       await _saveData();
       return;
@@ -903,7 +995,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
         _questCycle = DateTime.now().toUtc().toIso8601String();
         _completedQuestIds = <String>{};
         _questGenerationWeek = currentWeek;
-        _questGenerationsThisWeek += 1;
+        if (!_isFounder) _questGenerationsThisWeek += 1;
       });
       await _saveData();
     } catch (error) {
@@ -916,7 +1008,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
   Future<void> _ensureAiQuests() async {
     final date = DateTime.tryParse(_questCycle);
     final expired = date == null || DateTime.now().toUtc().difference(date).inDays >= 14;
-    if ((_aiQuests.isEmpty || expired) && _questGenerationsThisWeek < 3) {
+    if ((_aiQuests.isEmpty || expired) && (_isFounder || _questGenerationsThisWeek < 3)) {
       await _generateAiQuests();
     }
   }
@@ -1260,7 +1352,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
   }
 
   Future<void> _addChapter(Course course) async {
-    if (course.chapters.length >= 5) {
+    if (!_isFounder && course.chapters.length >= 5) {
       _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('Limite atteinte : 5 chapitres maximum par matière.')));
       return;
     }
@@ -1286,7 +1378,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
   }
 
   Future<void> _addSubPoint(Course course, StudyChapter chapter) async {
-    if (chapter.subPoints.length >= 7) {
+    if (!_isFounder && chapter.subPoints.length >= 7) {
       _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('Limite atteinte : 7 sous-points maximum par chapitre.')));
       return;
     }
@@ -1709,11 +1801,12 @@ int _previousThreshold(int points) {
 
 class _CoursesPage extends StatefulWidget {
   const _CoursesPage({
-    required this.courses, required this.onAdd, required this.onExercise,
+    required this.isFounder, required this.courses, required this.onAdd, required this.onExercise,
     required this.onImport, required this.onTakePhoto, required this.onWorksheet,
     required this.onSummary, required this.onSecretQuest,
     required this.onDeleteCourses, required this.onAddChapter, required this.onAddSubPoint, required this.onToggleChapterComplete, required this.onToggleSubPointComplete, required this.onArchive,
   });
+  final bool isFounder;
   final List<Course> courses;
   final VoidCallback onAdd;
   final void Function(Course) onExercise;
@@ -1794,34 +1887,36 @@ class _CoursesPageState extends State<_CoursesPage> {
             ),
             ExpansionTile(
               tilePadding: const EdgeInsets.symmetric(horizontal: 8),
-              title: KText('Chapitres (${course.chapters.length}/5)', style: const TextStyle(fontWeight: FontWeight.bold)),
+              title: KText(widget.isFounder ? 'Chapitres : ${course.chapters.length}' : 'Chapitres (${course.chapters.length}/5)', style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: const KText('Développe cette matière en chapitres et sous-points'),
               children: [
-                if (course.chapters.length < 5)
+                if (widget.isFounder || course.chapters.length < 5)
                   ListTile(leading: const Icon(Icons.add_circle_outline, color: systemBlue),
                     title: const KText('Ajouter un chapitre'),
-                    trailing: KText('${5-course.chapters.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                    trailing: widget.isFounder ? const KText('Illimité') : KText('${5-course.chapters.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
                     onTap: () => widget.onAddChapter(course)),
                 ...course.chapters.map((chapter) => ExpansionTile(
                   tilePadding: const EdgeInsets.only(left: 16, right: 8),
                   leading: _ProgressTreeIcon(icon: Icons.call_split_rounded, progress: chapter.progress),
                   title: KText(chapter.name),
-                  subtitle: KText('Sous-points ${chapter.subPoints.length}/7 • Fiches ${chapter.revisionSheetsCreated}/3 • Exercices ${chapter.exerciseGenerations}/3 • PDF ${chapter.pdfDownloads}/3'),
+                  subtitle: KText(widget.isFounder
+                      ? 'Sous-points ${chapter.subPoints.length} • Fiches ${chapter.revisionSheetsCreated} • Exercices ${chapter.exerciseGenerations} • PDF ${chapter.pdfDownloads}'
+                      : 'Sous-points ${chapter.subPoints.length}/7 • Fiches ${chapter.revisionSheetsCreated}/3 • Exercices ${chapter.exerciseGenerations}/3 • PDF ${chapter.pdfDownloads}/3'),
                   children: [
                     ListTile(
                       leading: Icon(chapter.completed ? Icons.check_circle : Icons.radio_button_unchecked, color: systemBlue),
                       title: KText(chapter.completed ? 'Marquer le chapitre comme non terminé' : 'Marquer le chapitre comme terminé'),
                       onTap: () => widget.onToggleChapterComplete(course, chapter),
                     ),
-                    if (chapter.subPoints.length < 7)
+                    if (widget.isFounder || chapter.subPoints.length < 7)
                       ListTile(leading: const Icon(Icons.add, color: systemBlue),
                         title: const KText('Ajouter un sous-point'),
-                        trailing: KText('${7-chapter.subPoints.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                        trailing: widget.isFounder ? const KText('Illimité') : KText('${7-chapter.subPoints.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
                         onTap: () => widget.onAddSubPoint(course, chapter)),
                     ...chapter.subPoints.map((point) => ListTile(
                       leading: _ProgressTreeIcon(icon: Icons.eco_outlined, progress: point.completed ? 1.0 : 0.0),
                       title: KText(point.name),
-                      subtitle: KText('Fiches ${point.revisionSheetsCreated}/2 • Photos ${point.photoUrls.length}'),
+                      subtitle: KText(widget.isFounder ? 'Fiches ${point.revisionSheetsCreated} • Photos ${point.photoUrls.length}' : 'Fiches ${point.revisionSheetsCreated}/2 • Photos ${point.photoUrls.length}'),
                       trailing: Icon(point.completed ? Icons.check_circle : Icons.circle_outlined, color: point.completed ? Colors.green : Colors.white54),
                       onTap: () => widget.onToggleSubPointComplete(course, chapter, point),
                     )),
@@ -2057,7 +2152,7 @@ class _ExercisePageState extends State<ExercisePage> {
       'type': 'exercise', 'course': widget.course.name, 'content': content,
       'difficulty': _difficulty, 'createdAt': DateTime.now().toIso8601String(),
     });
-    if (saved.length > 100) saved = saved.take(100).toList();
+    if (FirebaseAuth.instance.currentUser?.uid != _kavelyntFounderUid && saved.length > 100) saved = saved.take(100).toList();
     await prefs.setString('studyArtifacts', jsonEncode(saved));
 
     final user = FirebaseAuth.instance.currentUser;
@@ -2358,13 +2453,14 @@ class _ExercisePageState extends State<ExercisePage> {
 class _QuestsPage extends StatelessWidget {
   const _QuestsPage({
     required this.dailyDone, required this.quests, required this.completedQuestIds,
-    required this.loading, required this.generationsUsed, required this.onRefresh,
+    required this.loading, required this.generationsUsed, required this.isFounder, required this.onRefresh,
     required this.onVerifyQuest,
   });
   final bool dailyDone, loading;
   final List<Map<String,String>> quests;
   final Set<String> completedQuestIds;
   final int generationsUsed;
+  final bool isFounder;
   final VoidCallback onRefresh;
   final Future<void> Function(Map<String,String>) onVerifyQuest;
 
@@ -2378,9 +2474,9 @@ class _QuestsPage extends StatelessWidget {
       const SizedBox(height:18),
       Row(children:[
         const Expanded(child:KText('QUÊTES PERSONNALISÉES PAR IA',style:TextStyle(color:systemBlue,fontWeight:FontWeight.bold))),
-        IconButton(onPressed:loading||generationsUsed>=3?null:onRefresh,icon:const Icon(Icons.refresh)),
+        IconButton(onPressed:loading||(!isFounder&&generationsUsed>=3)?null:onRefresh,icon:const Icon(Icons.refresh)),
       ]),
-      KText('Générations cette semaine : $generationsUsed / 3',style:const TextStyle(color:Colors.white60,fontSize:12)),
+      KText(isFounder ? 'Générations : illimitées' : 'Générations cette semaine : $generationsUsed / 3',style:const TextStyle(color:Colors.white60,fontSize:12)),
       if(loading)const LinearProgressIndicator(),
       if(quests.isEmpty&&!loading)const KText('Ajoute le contenu de tes cours pour générer des quêtes personnalisées.'),
       ...quests.map((q){
@@ -2389,13 +2485,13 @@ class _QuestsPage extends StatelessWidget {
         return Card(child:ListTile(
           leading:Icon((q['type']??'').toLowerCase().contains('second')?Icons.bolt:Icons.flag,color:systemBlue),
           title:KText(q['title']??'Mission'),
-          subtitle:KText('${q['type']??'Quête'} • ${q['course']??''}\n${q['description']??''}'),
+          subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[KText(q['type']??'Quête'),KText(q['course']??''),KText(q['description']??'')]),
           isThreeLine:true,
           trailing:done?const Icon(Icons.check_circle,color:Colors.green):TextButton(onPressed:()=>onVerifyQuest(q),child:const KText('Vérifier')),
         ));
       }),
       const SizedBox(height:12),
-      _panel(child:const KText('Chaque quête doit être réellement accomplie puis expliquée. KING vérifie ta réponse avant d’attribuer les PR. Tu peux générer au maximum 3 séries de quêtes IA par semaine. Les récompenses ne sont attribuées qu’une seule fois.',style:TextStyle(color:Colors.white70,height:1.4))),
+      _panel(child:KText(isFounder ? 'Mode fondateur : générations de quêtes sans plafond. Chaque quête doit être réellement accomplie puis expliquée et chaque récompense est attribuée une seule fois.' : 'Chaque quête doit être réellement accomplie puis expliquée. KING vérifie ta réponse avant d’attribuer les PR. Tu peux générer au maximum 3 séries de quêtes IA par semaine. Les récompenses ne sont attribuées qu’une seule fois.',style:const TextStyle(color:Colors.white70,height:1.4))),
     ],
   );
 }
@@ -2707,7 +2803,7 @@ class _ProfilePage extends StatelessWidget {
             builder: (context, snapshot) {
               final data = snapshot.data?.data() ?? {};
               final mascot = data['mascotName']?.toString() ?? 'À choisir';
-              final isFounder = FirebaseAuth.instance.currentUser?.uid == 'npOeGPmuHXQtQbkJZqcJwWz71y62';
+              final isFounder = FirebaseAuth.instance.currentUser?.uid == _kavelyntFounderUid;
               return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
                 stream: FirebaseAuth.instance.currentUser == null ? null : FirebaseFirestore.instance
                     .collection('users').doc(FirebaseAuth.instance.currentUser!.uid)
@@ -2716,11 +2812,11 @@ class _ProfilePage extends StatelessWidget {
                   final guardianData = guardianSnapshot.data?.data() ?? {};
                   final guardian = guardianData['species']?.toString()
                       ?? data['guardian']?.toString() ?? 'À invoquer';
-                  final elements = (guardianData['elements'] as List?)?.map((e) => e.toString()).join(' + ') ?? '';
+                  final elements = (guardianData['elements'] as List?)?.map((e) => _uiText(e.toString())).join(' + ') ?? '';
                   return Card(child: ListTile(
                     leading: const Icon(Icons.shield_moon_outlined, color: kavelyntGold, size: 30),
                     title: KText('Mascotte : $mascot'),
-                    subtitle: KText('Gardien : $guardian${elements.isEmpty ? '' : ' • $elements'}${isFounder ? ' • pouvoir fondateur actif' : ' • attribution définitive'}'),
+                    subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [KText('Gardien : ${_uiText(guardian)}'), if (elements.isNotEmpty) KText(elements), KText(isFounder ? 'Pouvoir du fondateur actif' : 'Attribution définitive')]),
                     trailing: isFounder ? const Icon(Icons.edit_outlined, color: systemBlue) : null,
                     onTap: isFounder ? () => _founderMascotDialog(context, mascot) : null,
                   ));
@@ -2816,7 +2912,7 @@ Future<void> _founderMascotDialog(BuildContext context, String currentMascot) as
         FilledButton(onPressed: () async {
           try {
             final user = FirebaseAuth.instance.currentUser;
-            if (user == null || user.uid != 'npOeGPmuHXQtQbkJZqcJwWz71y62') throw Exception('Action réservée au fondateur.');
+            if (user == null || user.uid != _kavelyntFounderUid) throw Exception('Action réservée au fondateur.');
             await FirebaseFirestore.instance.collection('users').doc(user.uid).collection('systemIdentity').doc('main').update({'mascotName': selected});
             if (ctx.mounted) Navigator.pop(ctx);
             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: KText('Mascotte modifiée : $selected')));

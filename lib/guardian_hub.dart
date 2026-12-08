@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'app_text.dart';
 
 const _founderUid = 'npOeGPmuHXQtQbkJZqcJwWz71y62';
 
@@ -49,25 +50,38 @@ class _GuardianHubPageState extends State<GuardianHubPage> {
   @override
   void initState() {
     super.initState();
+    _isFounder = FirebaseAuth.instance.currentUser?.uid == _founderUid;
+    _checkingFounder = false;
     _ensureGuardianState();
     _loadFounderStatus();
   }
 
   Future<void> _loadFounderStatus() async {
     final status = await _fetchFounderStatus();
-    if (mounted) setState(() { _isFounder = status; _checkingFounder = false; });
+    if (mounted) {
+      setState(() {
+        _isFounder = status || FirebaseAuth.instance.currentUser?.uid == _founderUid;
+        _checkingFounder = false;
+      });
+    }
   }
 
   Future<void> _ensureGuardianState() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
+    if (mounted) setState(() { _busy = true; _error = null; });
     try {
       final existing = await _state.get();
       if (!existing.exists) {
         await _state.set(await _initialState());
       }
     } catch (e) {
-      if (mounted) setState(() => _error = 'Initialisation du Gardien impossible : $e');
+      debugPrint('KAVELYNT guardian initialization failed: $e');
+      if (mounted) {
+        setState(() => _error = 'Initialisation du Gardien impossible. Vérifie ta connexion puis réessaie.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -81,7 +95,9 @@ class _GuardianHubPageState extends State<GuardianHubPage> {
 
   Future<Map<String, dynamic>> _initialState() async {
     final identity = await _identity.get();
-    final species = identity.data()?['guardian']?.toString() ?? 'Dragon';
+    final storedSpecies = identity.data()?['guardian']?.toString() ?? 'Dragon';
+    const allowedSpecies = ['Dragon', 'Phénix', 'Griffon'];
+    final species = allowedSpecies.contains(storedSpecies) ? storedSpecies : 'Dragon';
     return {
       'species': species,
       // The onboarding roulette already consumed the ordinary user's species draw.
@@ -170,14 +186,14 @@ class _GuardianHubPageState extends State<GuardianHubPage> {
   @override
   Widget build(BuildContext context) {
     if (FirebaseAuth.instance.currentUser == null) {
-      return const Center(child: Text('Connecte-toi pour accéder à ton Gardien.'));
+      return const Center(child: KavelyntText('Connecte-toi pour accéder à ton Gardien.'));
     }
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: _state.snapshots(),
       builder: (context, snapshot) {
         final data = snapshot.data?.data() ?? <String, dynamic>{};
-        final species = data['species']?.toString() ?? 'Chargement…';
-        final elements = (data['elements'] as List?)?.map((e) => e.toString()).toList() ?? <String>[];
+        final species = translateKavelyntUi(data['species']?.toString() ?? 'Chargement…');
+        final elements = (data['elements'] as List?)?.map((e) => translateKavelyntUi(e.toString())).toList() ?? <String>[];
         final count = (data['elementCount'] as num?)?.toInt() ?? 1;
         final speciesUsed = (data['speciesDraws'] as num?)?.toInt() ?? 1;
         final elementUsed = (data['elementDraws'] as num?)?.toInt() ?? 0;
@@ -188,18 +204,18 @@ class _GuardianHubPageState extends State<GuardianHubPage> {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const Text('GARDIEN', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 2)),
-            const Text('Ton compagnon • ton identité • ton évolution', style: TextStyle(color: Colors.white70)),
+            const KavelyntText('GARDIEN', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 2)),
+            const KavelyntText('Ton compagnon • ton identité • ton évolution', style: TextStyle(color: Colors.white70)),
             const SizedBox(height: 16),
             Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [
               const Icon(Icons.shield_moon, size: 64, color: Color(0xFFFFC83D)),
-              Text(species, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.bold)),
-              Text(elements.isEmpty ? 'Aucun élément attribué' : elements.join(' + '),
+              KavelyntText(species, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.bold)),
+              KavelyntText(elements.isEmpty ? 'Aucun élément attribué' : elements.join(' + '),
                 style: const TextStyle(color: Color(0xFFB45CFF), fontSize: 18, fontWeight: FontWeight.bold)),
-              Text('Affinité : $count élément(s)'),
+              KavelyntText('Affinité : $count élément(s)'),
             ]))),
-            if (_message != null) _notice(_message!, Colors.greenAccent),
-            if (_error != null) _notice(_error!, Colors.redAccent),
+            if (_message != null) KavelyntText(_message!, style: const TextStyle(color: Colors.greenAccent)),
+            if (_error != null) KavelyntText(_error!, style: const TextStyle(color: Colors.redAccent)),
             const SizedBox(height: 8),
             _drawCard('Forme du Gardien', 'Dragon • Phénix • Griffon',
               'Tirages : ${_isFounder ? 'Illimités' : '$speciesUsed / ${1 + speciesBonus}'}',
@@ -213,13 +229,13 @@ class _GuardianHubPageState extends State<GuardianHubPage> {
             const SizedBox(height: 12),
             OutlinedButton.icon(onPressed: () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => const SpecialCodePage())),
-              icon: const Icon(Icons.confirmation_number_outlined), label: const Text('Codes spéciaux')),
+              icon: const Icon(Icons.confirmation_number_outlined), label: const KavelyntText('Codes spéciaux')),
             OutlinedButton.icon(onPressed: () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => const KavelyntNotificationsPage())),
-              icon: const Icon(Icons.notifications_active_outlined), label: const Text('Notifications')),
+              icon: const Icon(Icons.notifications_active_outlined), label: const KavelyntText('Notifications')),
             if (_isFounder) FilledButton.icon(onPressed: () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => const GuardianCommandCenterPage())),
-              icon: const Icon(Icons.admin_panel_settings), label: const Text('Centre de commandement')),
+              icon: const Icon(Icons.admin_panel_settings), label: const KavelyntText('Centre de commandement')),
             if (_busy) const LinearProgressIndicator(),
           ],
         );
@@ -227,18 +243,16 @@ class _GuardianHubPageState extends State<GuardianHubPage> {
     );
   }
 
-  Widget _notice(String text, Color color) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: Text(text, style: TextStyle(color: color)),
-  );
-
   Widget _drawCard(String title, String description, String count, VoidCallback action, bool disabled) =>
     Card(child: ListTile(
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-      subtitle: Text('$description\n$count'),
+      title: KavelyntText(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        KavelyntText(description),
+        KavelyntText(count),
+      ]),
       isThreeLine: true,
       trailing: FilledButton(onPressed: _busy || disabled ? null : action,
-        child: const Text('Tirer')),
+        child: const KavelyntText('Tirer')),
     ));
 }
 
@@ -318,17 +332,17 @@ class _SpecialCodePageState extends State<SpecialCodePage> {
   void dispose() { _controller.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Codes spéciaux')),
+    appBar: AppBar(title: const KavelyntText('Codes spéciaux')),
     body: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
-      const Text('Saisis un code créé par le fondateur pour activer un avantage.'),
+      const KavelyntText('Saisis un code créé par le fondateur pour activer un avantage.'),
       const SizedBox(height: 14),
       TextField(controller: _controller, textCapitalization: TextCapitalization.none,
         decoration: const InputDecoration(labelText: 'Code spécial', border: OutlineInputBorder())),
       const SizedBox(height: 12),
       SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _redeem,
-        child: Text(_busy ? 'Vérification…' : 'Activer le code'))),
-      if (_result != null) Text(_result!, style: const TextStyle(color: Colors.greenAccent)),
-      if (_error != null) Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+        child: KavelyntText(_busy ? 'Vérification…' : 'Activer le code'))),
+      if (_result != null) KavelyntText(_result!, style: const TextStyle(color: Colors.greenAccent)),
+      if (_error != null) KavelyntText(_error!, style: const TextStyle(color: Colors.redAccent)),
     ])),
   );
 }
@@ -362,8 +376,15 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
   }
 
   Future<void> _verifyFounder() async {
+    final localFounder = FirebaseAuth.instance.currentUser?.uid == _founderUid;
+    if (mounted) setState(() { _founder = localFounder; _checkingFounder = false; });
     final status = await _fetchFounderStatus();
-    if (mounted) setState(() { _founder = status; _checkingFounder = false; });
+    if (mounted) {
+      setState(() {
+        _founder = localFounder || status;
+        _checkingFounder = false;
+      });
+    }
   }
 
   Future<void> _createCode() async {
@@ -427,58 +448,58 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
   @override
   Widget build(BuildContext context) {
     if (_checkingFounder) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    if (!_founder) return const Scaffold(body: Center(child: Text('Accès réservé au fondateur.')));
-    return Scaffold(appBar: AppBar(title: const Text('Centre de commandement')),
+    if (!_founder) return const Scaffold(body: Center(child: KavelyntText('Accès réservé au fondateur.')));
+    return Scaffold(appBar: AppBar(title: const KavelyntText('Centre de commandement')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('CODES SPÉCIAUX', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB45CFF))),
+        const KavelyntText('CODES SPÉCIAUX', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB45CFF))),
         TextField(controller: _code, decoration: const InputDecoration(labelText: 'Identifiant du code')),
         DropdownButtonFormField<String>(value: _benefit, decoration: const InputDecoration(labelText: 'Avantage'),
           items: const [
-            DropdownMenuItem(value: 'reset_all', child: Text('Réinitialiser tous les tirages')),
-            DropdownMenuItem(value: 'reset_species', child: Text('Réinitialiser tirage de forme')),
-            DropdownMenuItem(value: 'reset_elements', child: Text('Réinitialiser tirages élémentaires')),
-            DropdownMenuItem(value: 'reset_number', child: Text('Réinitialiser tirages du nombre d’éléments')),
-            DropdownMenuItem(value: 'bonus_species', child: Text('Bonus : un tirage de forme')),
-            DropdownMenuItem(value: 'bonus_elements', child: Text('Bonus : un tirage élémentaire')),
-            DropdownMenuItem(value: 'bonus_number', child: Text('Bonus : un tirage du nombre d’éléments')),
+            DropdownMenuItem(value: 'reset_all', child: KavelyntText('Réinitialiser tous les tirages')),
+            DropdownMenuItem(value: 'reset_species', child: KavelyntText('Réinitialiser tirage de forme')),
+            DropdownMenuItem(value: 'reset_elements', child: KavelyntText('Réinitialiser tirages élémentaires')),
+            DropdownMenuItem(value: 'reset_number', child: KavelyntText('Réinitialiser tirages du nombre d’éléments')),
+            DropdownMenuItem(value: 'bonus_species', child: KavelyntText('Bonus : un tirage de forme')),
+            DropdownMenuItem(value: 'bonus_elements', child: KavelyntText('Bonus : un tirage élémentaire')),
+            DropdownMenuItem(value: 'bonus_number', child: KavelyntText('Bonus : un tirage du nombre d’éléments')),
           ], onChanged: (v) { if (v != null) setState(() => _benefit = v); }),
         DropdownButtonFormField<String>(value: _audience, decoration: const InputDecoration(labelText: 'Public'),
-          items: const [DropdownMenuItem(value: 'all', child: Text('Tous')), DropdownMenuItem(value: 'users', child: Text('Utilisateurs')), DropdownMenuItem(value: 'founder', child: Text('Fondateur')), DropdownMenuItem(value: 'selected', child: Text('UID sélectionnés'))],
+          items: const [DropdownMenuItem(value: 'all', child: KavelyntText('Tous')), DropdownMenuItem(value: 'users', child: KavelyntText('Utilisateurs')), DropdownMenuItem(value: 'founder', child: KavelyntText('Fondateur')), DropdownMenuItem(value: 'selected', child: KavelyntText('UID sélectionnés'))],
           onChanged: (v) { if (v != null) setState(() => _audience = v); }),
         DropdownButtonFormField<int>(value: _maxUses, decoration: const InputDecoration(labelText: 'Nombre maximal d’utilisations'),
-          items: const [1, 10, 25, 50, 100, 500, 1000].map((v) => DropdownMenuItem(value: v, child: Text('$v'))).toList(),
+          items: const [1, 10, 25, 50, 100, 500, 1000].map((v) => DropdownMenuItem(value: v, child: KavelyntText('$v'))).toList(),
           onChanged: (v) { if (v != null) setState(() => _maxUses = v); }),
-        ListTile(title: Text('Début : ${_startsAt?.toIso8601String().substring(0, 10) ?? 'Immédiat'}'), trailing: TextButton(onPressed: () => _pickDate(true), child: const Text('Définir'))),
-        ListTile(title: Text('Expiration : ${_expiresAt?.toIso8601String().substring(0, 10) ?? 'Aucune'}'), trailing: TextButton(onPressed: () => _pickDate(false), child: const Text('Définir'))),
+        ListTile(title: KavelyntText('Début : ${_startsAt?.toIso8601String().substring(0, 10) ?? 'Immédiat'}'), trailing: TextButton(onPressed: () => _pickDate(true), child: const KavelyntText('Définir'))),
+        ListTile(title: KavelyntText('Expiration : ${_expiresAt?.toIso8601String().substring(0, 10) ?? 'Aucune'}'), trailing: TextButton(onPressed: () => _pickDate(false), child: const KavelyntText('Définir'))),
         if (_audience == 'selected') TextField(controller: _targetUids, decoration: const InputDecoration(labelText: 'UID autorisés (séparés par virgule)')),
-        const Text('Limite : une utilisation par compte.'),
-        FilledButton(onPressed: _busy ? null : _createCode, child: const Text('Créer le code')),
+        const KavelyntText('Limite : une utilisation par compte.'),
+        FilledButton(onPressed: _busy ? null : _createCode, child: const KavelyntText('Créer le code')),
         const Divider(height: 28),
-        const Text('ANNONCE GLOBALE', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB45CFF))),
+        const KavelyntText('ANNONCE GLOBALE', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB45CFF))),
         DropdownButtonFormField<String>(value: _announcementType, decoration: const InputDecoration(labelText: 'Type de publication'),
-          items: const [DropdownMenuItem(value: 'message', child: Text('Annonce')), DropdownMenuItem(value: 'event', child: Text('Événement'))],
+          items: const [DropdownMenuItem(value: 'message', child: KavelyntText('Annonce')), DropdownMenuItem(value: 'event', child: KavelyntText('Événement'))],
           onChanged: (v) { if (v != null) setState(() => _announcementType = v); }),
         TextField(controller: _announcement, maxLines: 4, maxLength: 1200,
           decoration: const InputDecoration(labelText: 'Message à tous les utilisateurs')),
-        ListTile(title: Text('Début : ${_announcementStartsAt?.toIso8601String().substring(0, 10) ?? 'Immédiat'}'), trailing: TextButton(onPressed: () => _pickAnnouncementDate(true), child: const Text('Définir'))),
-        ListTile(title: Text('Fin : ${_announcementExpiresAt?.toIso8601String().substring(0, 10) ?? 'Aucune'}'), trailing: TextButton(onPressed: () => _pickAnnouncementDate(false), child: const Text('Définir'))),
-        FilledButton(onPressed: _busy ? null : _publishAnnouncement, child: const Text('Publier l’annonce')),
-        if (_status != null) Padding(padding: const EdgeInsets.all(8), child: Text(_status!)),
+        ListTile(title: KavelyntText('Début : ${_announcementStartsAt?.toIso8601String().substring(0, 10) ?? 'Immédiat'}'), trailing: TextButton(onPressed: () => _pickAnnouncementDate(true), child: const KavelyntText('Définir'))),
+        ListTile(title: KavelyntText('Fin : ${_announcementExpiresAt?.toIso8601String().substring(0, 10) ?? 'Aucune'}'), trailing: TextButton(onPressed: () => _pickAnnouncementDate(false), child: const KavelyntText('Définir'))),
+        FilledButton(onPressed: _busy ? null : _publishAnnouncement, child: const KavelyntText('Publier l’annonce')),
+        if (_status != null) Padding(padding: const EdgeInsets.all(8), child: KavelyntText(_status!)),
         const Divider(height: 28),
-        const Text('HISTORIQUE DES CODES'),
+        const KavelyntText('HISTORIQUE DES CODES'),
         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance.collection('systemCodes').orderBy('createdAt', descending: true).limit(30).snapshots(),
           builder: (context, snapshot) {
             if (!snapshot.hasData) return const LinearProgressIndicator();
             return Column(children: snapshot.data!.docs.map((doc) {
               final d = doc.data();
-              return ListTile(title: Text(doc.id), subtitle: Text('${d['benefit']} • ${d['totalUses'] ?? 0}/${d['maxUses'] ?? '∞'}'),
+              return ListTile(title: KavelyntText(doc.id), subtitle: KavelyntText('${d['benefit']} • ${d['totalUses'] ?? 0}/${d['maxUses'] ?? '∞'}'),
                 trailing: Switch(value: d['active'] == true, onChanged: (v) => doc.reference.update({'active': v})));
             }).toList());
           },
         ),
         const Divider(height: 28),
-        const Text('HISTORIQUE DES ANNONCES ET LECTURES'),
+        const KavelyntText('HISTORIQUE DES ANNONCES ET LECTURES'),
         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance.collection('systemAnnouncements').orderBy('createdAt', descending: true).limit(30).snapshots(),
           builder: (context, snapshot) {
@@ -486,8 +507,8 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
             return Column(children: snapshot.data!.docs.map((doc) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: doc.reference.collection('reads').snapshots(),
               builder: (context, reads) => ListTile(
-                title: Text(doc.data()['message']?.toString() ?? ''),
-                subtitle: Text('${reads.data?.docs.length ?? 0} compte(s) ont ouvert cette annonce'),
+                title: KavelyntText(doc.data()['message']?.toString() ?? ''),
+                subtitle: KavelyntText('${reads.data?.docs.length ?? 0} compte(s) ont ouvert cette annonce'),
               ),
             )).toList());
           },
@@ -502,13 +523,13 @@ class KavelyntNotificationsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return const Scaffold(body: Center(child: Text('Connexion requise.')));
-    return Scaffold(appBar: AppBar(title: const Text('Notifications'), actions: [IconButton(tooltip: 'Préférences', icon: const Icon(Icons.tune), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationPreferencesPage()))) ]),
+    if (uid == null) return const Scaffold(body: Center(child: KavelyntText('Connexion requise.')));
+    return Scaffold(appBar: AppBar(title: const KavelyntText('Notifications'), actions: [IconButton(tooltip: 'Préférences', icon: const Icon(Icons.tune), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationPreferencesPage()))) ]),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance.collection('systemAnnouncements')
           .orderBy('createdAt', descending: true).limit(50).snapshots(),
         builder: (context, snapshot) {
-          if (snapshot.hasError) return Center(child: Text('Notifications indisponibles : ${snapshot.error}'));
+          if (snapshot.hasError) return Center(child: KavelyntText('Notifications indisponibles : ${snapshot.error}'));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
           final now = DateTime.now();
           final announcements = snapshot.data!.docs.where((doc) {
@@ -517,11 +538,11 @@ class KavelyntNotificationsPage extends StatelessWidget {
             final end = (d['expiresAt'] as Timestamp?)?.toDate();
             return d['active'] == true && (start == null || !now.isBefore(start)) && (end == null || !now.isAfter(end));
           }).toList();
-          if (announcements.isEmpty) return const Center(child: Text('Aucune notification pour le moment.'));
+          if (announcements.isEmpty) return const Center(child: KavelyntText('Aucune notification pour le moment.'));
           return ListView(children: announcements.map((doc) => Card(child: ListTile(
             leading: const Icon(Icons.notifications_active_outlined),
-            title: Text(doc.data()['message']?.toString() ?? ''),
-            subtitle: Text((doc.data()['createdAt'] as Timestamp?)?.toDate().toLocal().toString() ?? ''),
+            title: KavelyntText(doc.data()['message']?.toString() ?? ''),
+            subtitle: KavelyntText((doc.data()['createdAt'] as Timestamp?)?.toDate().toLocal().toString() ?? ''),
             onTap: () async {
               final receipt = doc.reference.collection('reads').doc(uid);
               if (!(await receipt.get()).exists) {
@@ -599,21 +620,21 @@ class _NotificationPreferencesPageState extends State<NotificationPreferencesPag
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Préférences de notification')),
+    appBar: AppBar(title: const KavelyntText('Préférences de notification')),
     body: _loading ? const Center(child: CircularProgressIndicator()) : ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Fréquence : équilibrée', style: TextStyle(fontWeight: FontWeight.bold)),
-      const Text('Les rappels doivent rester utiles et éviter les répétitions.', style: TextStyle(color: Colors.white70)),
+      const KavelyntText('Fréquence : équilibrée', style: TextStyle(fontWeight: FontWeight.bold)),
+      const KavelyntText('Les rappels doivent rester utiles et éviter les répétitions.', style: TextStyle(color: Colors.white70)),
       const SizedBox(height: 12),
       ..._categories.entries.map((entry) => SwitchListTile(
-        title: Text({'quests':'Quêtes','courses':'Cours et révisions','events':'Événements','system':'Annonces système'}[entry.key]!),
+        title: KavelyntText({'quests':'Quêtes','courses':'Cours et révisions','events':'Événements','system':'Annonces système'}[entry.key]!),
         value: entry.value, onChanged: (value) => setState(() => _categories[entry.key] = value),
       )),
       const Divider(),
-      const Text('HEURES DE SILENCE', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB45CFF))),
-      ListTile(title: Text('Début : $_quietStart'), trailing: TextButton(onPressed: () => _pickTime(true), child: const Text('Modifier'))),
-      ListTile(title: Text('Fin : $_quietEnd'), trailing: TextButton(onPressed: () => _pickTime(false), child: const Text('Modifier'))),
-      if (_status != null) Text(_status!),
-      FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Enregistrement…' : 'Enregistrer')),
+      const KavelyntText('HEURES DE SILENCE', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFB45CFF))),
+      ListTile(title: KavelyntText('Début : $_quietStart'), trailing: TextButton(onPressed: () => _pickTime(true), child: const KavelyntText('Modifier'))),
+      ListTile(title: KavelyntText('Fin : $_quietEnd'), trailing: TextButton(onPressed: () => _pickTime(false), child: const KavelyntText('Modifier'))),
+      if (_status != null) KavelyntText(_status!),
+      FilledButton(onPressed: _saving ? null : _save, child: KavelyntText(_saving ? 'Enregistrement…' : 'Enregistrer')),
     ]),
   );
 }
