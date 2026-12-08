@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 
-/// Shared live UI dictionary. The selected language is applied to every
-/// visible application label, including screens outside main.dart.
-Map<String, String> kavelyntUiTranslations = {};
+/// Shared translation dictionary used by every KAVELYNT screen.
+Map<String, String> kavelyntUiTranslations = <String, String>{};
+final ValueNotifier<int> kavelyntUiTranslationRevision = ValueNotifier<int>(0);
+
+void setKavelyntUiTranslations(Map<String, String> translations) {
+  kavelyntUiTranslations = Map<String, String>.from(translations);
+  kavelyntUiTranslationRevision.value++;
+}
 
 String _replaceTemplate(String source, String template, Map<String, String> values) {
   var translated = kavelyntUiTranslations[template];
@@ -45,8 +50,12 @@ String translateKavelyntUi(String value) {
   if (match != null) return _replaceTemplate(value, '{feature} : prévu dans une prochaine version.', {'feature': match.group(1)!});
   match = RegExp(r'^Matière « (.+) » créée et enregistrée\.$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Matière « {name} » créée et enregistrée.', {'name': match.group(1)!});
-  match = RegExp(r'^Affinité : (\d+) élément\(s\)$').firstMatch(value);
+  match = RegExp(r'^Gardien : (.*)
   if (match != null) return _replaceTemplate(value, 'Affinité : {count} élément(s)', {'count': match.group(1)!});
+  match = RegExp(r'^Tirages : (.*)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Tirages : {count}', {'count': match.group(1)!});
+  match = RegExp(r'^Code (.+) créé\.$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Code {code} créé.', {'code': match.group(1)!});
   match = RegExp(r'^Début : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Début : {date}', {'date': match.group(1)!});
   match = RegExp(r'^Fin : (.*)$').firstMatch(value);
@@ -56,8 +65,8 @@ String translateKavelyntUi(String value) {
   return value;
 }
 
-/// Text widget that resolves its text at build time, so a language change
-/// refreshes labels on already-open routes and dialogs too.
+/// This widget listens to the shared language revision. Already-open pages,
+/// nested routes and dialogs update without being destroyed/reopened.
 class KavelyntText extends StatelessWidget {
   const KavelyntText(
     this.data, {
@@ -93,20 +102,169 @@ class KavelyntText extends StatelessWidget {
   final TextScaler? textScaler;
 
   @override
-  Widget build(BuildContext context) => Text(
-    translateKavelyntUi(data),
-    style: style,
-    strutStyle: strutStyle,
-    textAlign: textAlign,
-    textDirection: textDirection,
-    locale: locale,
-    softWrap: softWrap,
-    overflow: overflow,
-    maxLines: maxLines,
-    semanticsLabel: semanticsLabel,
-    textWidthBasis: textWidthBasis,
-    textHeightBehavior: textHeightBehavior,
-    selectionColor: selectionColor,
-    textScaler: textScaler,
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: kavelyntUiTranslationRevision,
+    builder: (context, revision, child) => Text(
+      translateKavelyntUi(data),
+      style: style,
+      strutStyle: strutStyle,
+      textAlign: textAlign,
+      textDirection: textDirection,
+      locale: locale,
+      softWrap: softWrap,
+      overflow: overflow,
+      maxLines: maxLines,
+      semanticsLabel: semanticsLabel,
+      textWidthBasis: textWidthBasis,
+      textHeightBehavior: textHeightBehavior,
+      selectionColor: selectionColor,
+      textScaler: textScaler,
+    ),
+  );
+}
+).firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Gardien : {guardian}', {'guardian': match.group(1)!});
+  match = RegExp(r'^Affinité : (\d+) élément\(s\)
+  if (match != null) return _replaceTemplate(value, 'Affinité : {count} élément(s)', {'count': match.group(1)!});
+  match = RegExp(r'^Tirages : (.*)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Tirages : {count}', {'count': match.group(1)!});
+  match = RegExp(r'^Code (.+) créé\.$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Code {code} créé.', {'code': match.group(1)!});
+  match = RegExp(r'^Début : (.*)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Début : {date}', {'date': match.group(1)!});
+  match = RegExp(r'^Fin : (.*)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Fin : {date}', {'date': match.group(1)!});
+  match = RegExp(r'^(\d+) compte\(s\) ont ouvert cette annonce$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, '{count} compte(s) ont ouvert cette annonce', {'count': match.group(1)!});
+  return value;
+}
+
+/// This widget listens to the shared language revision. Already-open pages,
+/// nested routes and dialogs update without being destroyed/reopened.
+class KavelyntText extends StatelessWidget {
+  const KavelyntText(
+    this.data, {
+    super.key,
+    this.style,
+    this.strutStyle,
+    this.textAlign,
+    this.textDirection,
+    this.locale,
+    this.softWrap,
+    this.overflow,
+    this.maxLines,
+    this.semanticsLabel,
+    this.textWidthBasis,
+    this.textHeightBehavior,
+    this.selectionColor,
+    this.textScaler,
+  });
+
+  final String data;
+  final TextStyle? style;
+  final StrutStyle? strutStyle;
+  final TextAlign? textAlign;
+  final TextDirection? textDirection;
+  final Locale? locale;
+  final bool? softWrap;
+  final TextOverflow? overflow;
+  final int? maxLines;
+  final String? semanticsLabel;
+  final TextWidthBasis? textWidthBasis;
+  final TextHeightBehavior? textHeightBehavior;
+  final Color? selectionColor;
+  final TextScaler? textScaler;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: kavelyntUiTranslationRevision,
+    builder: (context, revision, child) => Text(
+      translateKavelyntUi(data),
+      style: style,
+      strutStyle: strutStyle,
+      textAlign: textAlign,
+      textDirection: textDirection,
+      locale: locale,
+      softWrap: softWrap,
+      overflow: overflow,
+      maxLines: maxLines,
+      semanticsLabel: semanticsLabel,
+      textWidthBasis: textWidthBasis,
+      textHeightBehavior: textHeightBehavior,
+      selectionColor: selectionColor,
+      textScaler: textScaler,
+    ),
+  );
+}
+).firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Affinité : {count} élément(s)', {'count': match.group(1)!});
+  match = RegExp(r'^Tirages : (.*)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Tirages : {count}', {'count': match.group(1)!});
+  match = RegExp(r'^Code (.+) créé\.$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Code {code} créé.', {'code': match.group(1)!});
+  match = RegExp(r'^Début : (.*)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Début : {date}', {'date': match.group(1)!});
+  match = RegExp(r'^Fin : (.*)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Fin : {date}', {'date': match.group(1)!});
+  match = RegExp(r'^(\d+) compte\(s\) ont ouvert cette annonce$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, '{count} compte(s) ont ouvert cette annonce', {'count': match.group(1)!});
+  return value;
+}
+
+/// This widget listens to the shared language revision. Already-open pages,
+/// nested routes and dialogs update without being destroyed/reopened.
+class KavelyntText extends StatelessWidget {
+  const KavelyntText(
+    this.data, {
+    super.key,
+    this.style,
+    this.strutStyle,
+    this.textAlign,
+    this.textDirection,
+    this.locale,
+    this.softWrap,
+    this.overflow,
+    this.maxLines,
+    this.semanticsLabel,
+    this.textWidthBasis,
+    this.textHeightBehavior,
+    this.selectionColor,
+    this.textScaler,
+  });
+
+  final String data;
+  final TextStyle? style;
+  final StrutStyle? strutStyle;
+  final TextAlign? textAlign;
+  final TextDirection? textDirection;
+  final Locale? locale;
+  final bool? softWrap;
+  final TextOverflow? overflow;
+  final int? maxLines;
+  final String? semanticsLabel;
+  final TextWidthBasis? textWidthBasis;
+  final TextHeightBehavior? textHeightBehavior;
+  final Color? selectionColor;
+  final TextScaler? textScaler;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: kavelyntUiTranslationRevision,
+    builder: (context, revision, child) => Text(
+      translateKavelyntUi(data),
+      style: style,
+      strutStyle: strutStyle,
+      textAlign: textAlign,
+      textDirection: textDirection,
+      locale: locale,
+      softWrap: softWrap,
+      overflow: overflow,
+      maxLines: maxLines,
+      semanticsLabel: semanticsLabel,
+      textWidthBasis: textWidthBasis,
+      textHeightBehavior: textHeightBehavior,
+      selectionColor: selectionColor,
+      textScaler: textScaler,
+    ),
   );
 }
