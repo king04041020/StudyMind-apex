@@ -719,7 +719,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
                     _QuestsPage(
                       dailyDone: _dailyQuestDone, quests: _aiQuests,
                       completedQuestIds: _completedQuestIds, loading: _questsLoading,
-                      generationsUsed: _questGenerationsThisWeek,
+                      generationsUsed: _questGenerationsThisWeek, isFounder: _isFounder,
                       onRefresh: _generateAiQuests, onVerifyQuest: _verifyAiQuest,
                     ),
                     const GuardianHubPage(),
@@ -795,7 +795,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
 
   Future<void> _loadUiTranslations(String language) async {
     if (language == 'Français') {
-      if (mounted) setState(() => _activeUiTranslations = {});
+      if (mounted) setState(() => kavelyntUiTranslations = {});
       return;
     }
     final prefs = await SharedPreferences.getInstance();
@@ -807,7 +807,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
         if (decoded is Map) {
           final map = decoded.map((key, value) => MapEntry(key.toString(), value.toString()));
           if (map.length >= _uiTranslationCatalog.length * 0.9) {
-            if (mounted && _language == language) setState(() => _activeUiTranslations = Map<String, String>.from(map));
+            if (mounted && _language == language) setState(() => kavelyntUiTranslations = Map<String, String>.from(map));
             return;
           }
         }
@@ -843,7 +843,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
         map[_uiTranslationCatalog[i]] = value;
       }
       await prefs.setString(cacheKey, jsonEncode(map));
-      if (mounted && _language == language) setState(() => _activeUiTranslations = map);
+      if (mounted && _language == language) setState(() => kavelyntUiTranslations = map);
     } catch (error) {
       debugPrint('Kavelynt UI translation failed: $error');
       if (mounted && _language == language) {
@@ -2404,9 +2404,9 @@ class _QuestsPage extends StatelessWidget {
       const SizedBox(height:18),
       Row(children:[
         const Expanded(child:KText('QUÊTES PERSONNALISÉES PAR IA',style:TextStyle(color:systemBlue,fontWeight:FontWeight.bold))),
-        IconButton(onPressed:loading||generationsUsed>=3?null:onRefresh,icon:const Icon(Icons.refresh)),
+        IconButton(onPressed:loading||(!isFounder&&generationsUsed>=3)?null:onRefresh,icon:const Icon(Icons.refresh)),
       ]),
-      KText('Générations cette semaine : $generationsUsed / 3',style:const TextStyle(color:Colors.white60,fontSize:12)),
+      KText(isFounder ? 'Générations : illimitées' : 'Générations cette semaine : $generationsUsed / 3',style:const TextStyle(color:Colors.white60,fontSize:12)),
       if(loading)const LinearProgressIndicator(),
       if(quests.isEmpty&&!loading)const KText('Ajoute le contenu de tes cours pour générer des quêtes personnalisées.'),
       ...quests.map((q){
@@ -2421,7 +2421,7 @@ class _QuestsPage extends StatelessWidget {
         ));
       }),
       const SizedBox(height:12),
-      _panel(child:const KText('Chaque quête doit être réellement accomplie puis expliquée. KING vérifie ta réponse avant d’attribuer les PR. Tu peux générer au maximum 3 séries de quêtes IA par semaine. Les récompenses ne sont attribuées qu’une seule fois.',style:TextStyle(color:Colors.white70,height:1.4))),
+      _panel(child:KText(isFounder ? 'Mode fondateur : générations de quêtes sans plafond. Chaque quête doit être réellement accomplie puis expliquée et chaque récompense est attribuée une seule fois.' : 'Chaque quête doit être réellement accomplie puis expliquée. KING vérifie ta réponse avant d’attribuer les PR. Tu peux générer au maximum 3 séries de quêtes IA par semaine. Les récompenses ne sont attribuées qu’une seule fois.',style:const TextStyle(color:Colors.white70,height:1.4))),
     ],
   );
 }
