@@ -277,6 +277,12 @@ const List<String> _uiTranslationCatalog = [
   "Réalise la quête et explique ta réponse.",
   "Mode fondateur : aucune limite de tirage ni de génération.",
   "Code {code} créé.",
+  "Pouvoir du fondateur actif",
+  "Attribution définitive",
+  "Principale",
+  "Secondaire",
+  "Quête",
+  "E — 0 PR\nD — 50 PR\nC — 150 PR\nB — 350 PR\nA — 750 PR\nS — 1 500 PR\nSS — 3 000 PR\nSSS — 5 000 PR",
 ];
 String _uiText(String value) => translateKavelyntUi(value);
 
@@ -317,22 +323,25 @@ class KText extends StatelessWidget {
   final TextScaler? textScaler;
 
   @override
-  Widget build(BuildContext context) => Text(
-    translateKavelyntUi(data),
-    style: style,
-    strutStyle: strutStyle,
-    textAlign: textAlign,
-    textDirection: textDirection,
-    locale: locale,
-    softWrap: softWrap,
-    overflow: overflow,
-    textScaleFactor: textScaleFactor,
-    maxLines: maxLines,
-    semanticsLabel: semanticsLabel,
-    textWidthBasis: textWidthBasis,
-    textHeightBehavior: textHeightBehavior,
-    selectionColor: selectionColor,
-    textScaler: textScaler,
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: kavelyntUiTranslationRevision,
+    builder: (context, revision, child) => Text(
+      translateKavelyntUi(data),
+      style: style,
+      strutStyle: strutStyle,
+      textAlign: textAlign,
+      textDirection: textDirection,
+      locale: locale,
+      softWrap: softWrap,
+      overflow: overflow,
+      textScaleFactor: textScaleFactor,
+      maxLines: maxLines,
+      semanticsLabel: semanticsLabel,
+      textWidthBasis: textWidthBasis,
+      textHeightBehavior: textHeightBehavior,
+      selectionColor: selectionColor,
+      textScaler: textScaler,
+    ),
   );
 }
 
@@ -343,7 +352,7 @@ Locale _localeForLanguage(String language) {
     'Deutsch': 'de', '한국어': 'ko', 'Русский': 'ru',
     '中文': 'zh', 'Lietuvių': 'lt', 'Polski': 'pl',
     'हिन्दी': 'hi', 'Ελληνικά': 'el', 'Türkçe': 'tr',
-    'Lingala': 'fr', 'Swahili': 'fr',
+    'Lingala': 'ln', 'Swahili': 'sw',
   };
   final code = codes[language] ?? 'fr';
   final supported = GlobalMaterialLocalizations.delegate.isSupported(Locale(code));
@@ -685,7 +694,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      supportedLocales: const [Locale('ar'), Locale('de'), Locale('en'), Locale('es'), Locale('fr'), Locale('hi'), Locale('ja'), Locale('ko'), Locale('pl'), Locale('pt'), Locale('ru'), Locale('tr'), Locale('zh')],
+      supportedLocales: const [Locale('ar'), Locale('de'), Locale('el'), Locale('en'), Locale('es'), Locale('fr'), Locale('hi'), Locale('ja'), Locale('ko'), Locale('ln'), Locale('lt'), Locale('pl'), Locale('pt'), Locale('ru'), Locale('sw'), Locale('tr'), Locale('zh')],
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: scheme,
@@ -802,7 +811,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
   void _changeLanguage(String language) {
     setState(() {
       _language = language;
-      kavelyntUiTranslations = {};
+      setKavelyntUiTranslations({});
     });
     _saveData();
     _loadUiTranslations(language);
@@ -810,7 +819,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
 
   Future<void> _loadUiTranslations(String language) async {
     if (language == 'Français') {
-      if (mounted) setState(() => kavelyntUiTranslations = {});
+      if (mounted) setState(() => setKavelyntUiTranslations({}));
       return;
     }
     final prefs = await SharedPreferences.getInstance();
@@ -822,7 +831,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
         if (decoded is Map) {
           final map = decoded.map((key, value) => MapEntry(key.toString(), value.toString()));
           if (map.length >= _uiTranslationCatalog.length * 0.9) {
-            if (mounted && _language == language) setState(() => kavelyntUiTranslations = Map<String, String>.from(map));
+            if (mounted && _language == language) setState(() => setKavelyntUiTranslations(Map<String, String>.from(map)));
             return;
           }
         }
@@ -858,7 +867,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
         map[_uiTranslationCatalog[i]] = value;
       }
       await prefs.setString(cacheKey, jsonEncode(map));
-      if (mounted && _language == language) setState(() => kavelyntUiTranslations = map);
+      if (mounted && _language == language) setState(() => setKavelyntUiTranslations(map));
     } catch (error) {
       debugPrint('Kavelynt UI translation failed: $error');
       if (mounted && _language == language) {
@@ -2430,7 +2439,7 @@ class _QuestsPage extends StatelessWidget {
         return Card(child:ListTile(
           leading:Icon((q['type']??'').toLowerCase().contains('second')?Icons.bolt:Icons.flag,color:systemBlue),
           title:KText(q['title']??'Mission'),
-          subtitle:KText('${q['type']??'Quête'} • ${q['course']??''}\n${q['description']??''}'),
+          subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[KText(q['type']??'Quête'),KText(q['course']??''),KText(q['description']??'')]),
           isThreeLine:true,
           trailing:done?const Icon(Icons.check_circle,color:Colors.green):TextButton(onPressed:()=>onVerifyQuest(q),child:const KText('Vérifier')),
         ));
@@ -2757,11 +2766,11 @@ class _ProfilePage extends StatelessWidget {
                   final guardianData = guardianSnapshot.data?.data() ?? {};
                   final guardian = guardianData['species']?.toString()
                       ?? data['guardian']?.toString() ?? 'À invoquer';
-                  final elements = (guardianData['elements'] as List?)?.map((e) => e.toString()).join(' + ') ?? '';
+                  final elements = (guardianData['elements'] as List?)?.map((e) => _uiText(e.toString())).join(' + ') ?? '';
                   return Card(child: ListTile(
                     leading: const Icon(Icons.shield_moon_outlined, color: kavelyntGold, size: 30),
                     title: KText('Mascotte : $mascot'),
-                    subtitle: KText('Gardien : $guardian${elements.isEmpty ? '' : ' • $elements'}${isFounder ? ' • pouvoir fondateur actif' : ' • attribution définitive'}'),
+                    subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [KText('Gardien : $guardian'), if (elements.isNotEmpty) KText(elements), KText(isFounder ? 'Pouvoir du fondateur actif' : 'Attribution définitive')]),
                     trailing: isFounder ? const Icon(Icons.edit_outlined, color: systemBlue) : null,
                     onTap: isFounder ? () => _founderMascotDialog(context, mascot) : null,
                   ));
