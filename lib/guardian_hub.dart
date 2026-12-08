@@ -214,7 +214,7 @@ class _GuardianHubPageState extends State<GuardianHubPage> {
                 style: const TextStyle(color: Color(0xFFB45CFF), fontSize: 18, fontWeight: FontWeight.bold)),
               KavelyntText('Affinité : $count élément(s)'),
             ]))),
-            if (_message != null) _notice(_message!, Colors.greenAccent),
+            if (_message != null) KavelyntText(_message!, style: const TextStyle(color: Colors.greenAccent)),
             if (_error != null) KavelyntText(_error!, style: const TextStyle(color: Colors.redAccent)),
             const SizedBox(height: 8),
             _drawCard('Forme du Gardien', 'Dragon • Phénix • Griffon',
