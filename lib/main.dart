@@ -834,8 +834,12 @@ class _KavelyntAppState extends State<KavelyntApp> {
         final decoded = jsonDecode(cached);
         if (decoded is Map) {
           final map = decoded.map((key, value) => MapEntry(key.toString(), value.toString()));
-          if (map.length >= _uiTranslationCatalog.length * 0.9) {
-            if (mounted && _language == language) setState(() => setKavelyntUiTranslations(Map<String, String>.from(map)));
+          final cacheComplete = _uiTranslationCatalog.every((key) =>
+              map[key] != null && map[key]!.trim().isNotEmpty);
+          if (cacheComplete) {
+            if (mounted && _language == language) {
+              setState(() => setKavelyntUiTranslations(Map<String, String>.from(map)));
+            }
             return;
           }
         }
