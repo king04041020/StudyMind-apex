@@ -119,6 +119,17 @@ service cloud.firestore {
         allow update: if owns(userId) && stateId == 'main'
           && (
             (
+              isFounder()
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['species', 'elementCount', 'elements', 'updatedAt'])
+              && request.resource.data.species in ['Dragon', 'Phénix', 'Griffon']
+              && request.resource.data.elementCount in [1, 2]
+              && request.resource.data.elements is list
+              && request.resource.data.elements.size() == request.resource.data.elementCount
+              && request.resource.data.elements.hasOnly(['Feu', 'Eau', 'Glace', 'Foudre', 'Terre', 'Vent', 'Lumière', 'Ténèbres', 'Nature', 'Arcanique'])
+              && request.resource.data.updatedAt == request.time
+            )
+            ||
+            (
               request.resource.data.diff(resource.data).affectedKeys().hasOnly(['species', 'speciesDraws', 'updatedAt'])
               && request.resource.data.species in ['Dragon', 'Phénix', 'Griffon']
               && request.resource.data.speciesDraws == resource.data.speciesDraws + 1
