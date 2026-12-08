@@ -21,9 +21,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Deploy Worker
-        uses: cloudflare/wrangler-action@v3
+      - name: Verify founder UID secret is configured
+        shell: bash
+        env:
+          STUDYMIND_FOUNDER_UID: ${{ secrets.STUDYMIND_FOUNDER_UID }}
+        run: |
+          if [ -z "$STUDYMIND_FOUNDER_UID" ]; then
+            echo "::error::Missing GitHub Actions secret STUDYMIND_FOUNDER_UID"
+            exit 1
+          fi
+          echo "Founder UID secret is present (value hidden)."
+
+      - name: Deploy Worker and sync founder UID secret
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy --keep-vars
+          secrets: |
+            STUDYMIND_FOUNDER_UID
+        env:
+          STUDYMIND_FOUNDER_UID: ${{ secrets.STUDYMIND_FOUNDER_UID }}

@@ -77,10 +77,9 @@ export default {
       if (!token) return respond({ error: "Connexion Firebase requise" }, 401);
       // Les secrets collés depuis un tableau de bord peuvent contenir des
       // espaces ou retours à la ligne invisibles, invalides dans un en-tête HTTP.
-      const geminiApiKey = String(env.GEMINI_API_KEY || "").replace(/\s/g, "");
       const firebaseApiKey = String(env.FIREBASE_WEB_API_KEY || "").trim();
-      if (!firebaseApiKey || !geminiApiKey) {
-        return respond({ error: "Configuration serveur incomplète" }, 500);
+      if (!firebaseApiKey) {
+        return respond({ error: "Configuration serveur Firebase incomplète" }, 500);
       }
       const authResponse = await fetch(
         `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${firebaseApiKey}`,
@@ -94,10 +93,24 @@ export default {
       let body;
       try { body = await request.json(); } catch (_) { return respond({ error: "Corps JSON invalide" }, 400); }
 
-      // La limite est appliquée lorsqu'un Durable Object est configuré.
-      // Son absence ne doit pas rendre l'assistant inutilisable.
-      // Ne jamais faire échouer toutes les requêtes IA à cause d'un binding de limite mal configuré.
-      if (env.CHAT_USER_LIMITER && typeof env.CHAT_USER_LIMITER.limit === "function") {
+      // Le secret serveur est la source d'autorité pour les privilèges fondateur.
+      // Le fondateur n'est pas soumis au limiteur de fréquence par utilisateur.
+      const founderUid = String(env.STUDYMIND_FOUNDER_UID || "").trim();
+      const isFounder = Boolean(founderUid && user.localId === founderUid);
+
+      // Le statut fondateur ne dépend pas de la clé Gemini : seule la vérification Firebase est requise.
+      if (url.pathname === "/api/founder/status") {
+        if (!founderUid) return respond({ error: "Configuration du fondateur indisponible." }, 503);
+        return respond({ isFounder });
+      }
+
+      const geminiApiKey = String(env.GEMINI_API_KEY || "").replace(/\s/g, "");
+      if (!geminiApiKey) {
+        return respond({ error: "Configuration du service IA incomplète" }, 500);
+      }
+
+      // Les comptes standards restent limités. Le fondateur n'est pas limité par requête.
+      if (!isFounder && env.CHAT_USER_LIMITER && typeof env.CHAT_USER_LIMITER.limit === "function") {
         try {
           const { success } = await env.CHAT_USER_LIMITER.limit({ key: user.localId });
           if (!success) return respond({ error: "Limite atteinte. Réessaie dans une minute.", code: "RATE_LIMITED" }, 429);
@@ -106,24 +119,18 @@ export default {
         }
       }
 
-      if (url.pathname === "/api/founder/status") {
-        const founderUid = String(env.STUDYMIND_FOUNDER_UID || "").trim();
-        if (!founderUid) return respond({ error: "Configuration du fondateur indisponible." }, 503);
-        return respond({ isFounder: user.localId === founderUid });
-      }
-
       if (url.pathname === "/api/translate-ui") {
         const language = String(body.language || "").slice(0, 40);
         const strings = Array.isArray(body.strings)
-          ? body.strings.slice(0, 160).map(value => String(value).slice(0, 400))
+          ? body.strings.slice(0, 400).map(value => String(value).slice(0, 400))
           : [];
-        if (!language || strings.length === 0 || strings.length > 160) {
+        if (!language || strings.length === 0 || strings.length > 400) {
           return respond({ error: "Langue ou catalogue de traduction invalide." }, 400);
         }
         const prompt = `Traduis chacun des textes suivants du français vers ${language}. Retourne uniquement un objet JSON valide de forme {"translations":["..."]}. Le tableau doit contenir exactement ${strings.length} éléments, dans le même ordre que la liste source. Ne fusionne aucun élément, n’en oublie aucun et n’ajoute aucun commentaire. Conserve exactement les variables, nombres, signes, retours à la ligne, noms KAVELYNT, KING, QUEEN et le sigle PR. Utilise une formulation naturelle adaptée à l’interface d’une application éducative. Textes source : ${JSON.stringify(strings)}`;
         const translated = await callGemini({
           contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.1, maxOutputTokens: 8192 }
+          generationConfig: { temperature: 0.1, maxOutputTokens: 14000 }
         }, geminiApiKey);
         if (!translated.ok) {
           return respond({ error: "Traduction de l’interface momentanément indisponible.", code: "UI_TRANSLATION_UNAVAILABLE" }, 503);
