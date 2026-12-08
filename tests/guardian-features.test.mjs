@@ -79,7 +79,7 @@ test("Founder gets account-specific unlimited app and Guardian quotas", () => {
   assert.match(main, /if \(!_isFounder && course\.chapters\.length >= 5\)/);
   assert.match(main, /if \(!_isFounder && chapter\.subPoints\.length >= 7\)/);
   assert.match(hub, /_isFounder = FirebaseAuth\.instance\.currentUser\?\.uid == _founderUid/);
-  assert.match(hub, /_isFounder \? 'Illimités'/);
+  assert.match(hub, /if \(_isFounder\)[\s\S]*Configuration du Gardien/);
 });
 
 test("The selected language translates main screens and Guardian screens through one shared dictionary", () => {
