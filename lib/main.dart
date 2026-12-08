@@ -320,6 +320,15 @@ const List<String> _uiTranslationCatalog = [
   "Kavelynt • {assistantName}",
   "Notifications indisponibles : {error}",
   "Expiration : {date}",
+  "Choisir mon Gardien",
+  "Espèce",
+  "Choisis ton ou tes éléments",
+  "Éléments sélectionnés : {count}",
+  "Configuration du Gardien",
+  "Choisis directement son espèce, son nombre d’éléments et ses éléments. Aucun tirage consommé.",
+  "Ton Gardien personnalisé a été enregistré.",
+  "1 élément",
+  "2 éléments",
 ];
 String _uiText(String value) => translateKavelyntUi(value);
 

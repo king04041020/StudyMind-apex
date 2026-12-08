@@ -79,7 +79,7 @@ test("Founder gets account-specific unlimited app and Guardian quotas", () => {
   assert.match(main, /if \(!_isFounder && course\.chapters\.length >= 5\)/);
   assert.match(main, /if \(!_isFounder && chapter\.subPoints\.length >= 7\)/);
   assert.match(hub, /_isFounder = FirebaseAuth\.instance\.currentUser\?\.uid == _founderUid/);
-  assert.match(hub, /_isFounder \? 'Illimités'/);
+  assert.match(hub, /if \(_isFounder\)[\s\S]*Configuration du Gardien/);
 });
 
 test("The selected language translates main screens and Guardian screens through one shared dictionary", () => {
@@ -110,4 +110,16 @@ test("Dynamic interface strings are translated without generic bullet matching t
   assert.match(appText, /RegExp\(r'\^Sous-points/);
   assert.match(main, /setKavelyntUiTranslations\(map\)/);
   assert.match(main, /cacheComplete = _uiTranslationCatalog\.every/);
+});
+
+
+test("Only the founder can directly choose a complete Guardian identity without consuming draws", () => {
+  assert.match(hub, /Future<void> _chooseGuardian\(\) async/);
+  assert.match(hub, /if \(!_isFounder \|\| _busy\) return/);
+  assert.match(hub, /'species': selection\['species'\]/);
+  assert.match(hub, /'elementCount': selection\['elementCount'\]/);
+  assert.match(hub, /'elements': selection\['elements'\]/);
+  assert.match(hub, /if \(_isFounder\)[\s\S]*Configuration du Gardien[\s\S]*else \.\.\.\[/);
+  assert.match(rules, /isFounder\(\)[\s\S]*affectedKeys\(\)\.hasOnly\(\['species', 'elementCount', 'elements', 'updatedAt'\]\)/);
+  assert.match(rules, /request\.resource\.data\.elements\.size\(\) == request\.resource\.data\.elementCount/);
 });
