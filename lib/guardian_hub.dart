@@ -126,6 +126,121 @@ class _GuardianHubPageState extends State<GuardianHubPage> {
     }
   }
 
+  Future<void> _chooseGuardian() async {
+    if (!_isFounder || _busy) return;
+    final current = await _state.get();
+    final currentData = current.data() ?? await _initialState();
+    final selection = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) {
+        String species = currentData['species']?.toString() ?? 'Dragon';
+        int elementCount = ((currentData['elementCount'] as num?)?.toInt() ?? 1).clamp(1, 2);
+        final selected = <String>{
+          ...((currentData['elements'] as List?)?.map((e) => e.toString()) ?? const <String>[]),
+        };
+        return StatefulBuilder(
+          builder: (context, refresh) => AlertDialog(
+            title: const KavelyntText('Choisir mon Gardien'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const KavelyntText('Espèce'),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    value: species,
+                    items: const ['Dragon', 'Phénix', 'Griffon']
+                        .map((value) => DropdownMenuItem(value: value, child: KavelyntText(value)))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) refresh(() => species = value);
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  const KavelyntText('Nombre d’éléments'),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<int>(
+                    value: elementCount,
+                    items: const [
+                      DropdownMenuItem(value: 1, child: KavelyntText('1 élément')),
+                      DropdownMenuItem(value: 2, child: KavelyntText('2 éléments')),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      refresh(() {
+                        elementCount = value;
+                        while (selected.length > elementCount) {
+                          selected.remove(selected.last);
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  const KavelyntText('Choisis ton ou tes éléments'),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: _guardianElements.keys.map((element) {
+                      final active = selected.contains(element);
+                      return FilterChip(
+                        label: KavelyntText(element),
+                        selected: active,
+                        onSelected: (enabled) => refresh(() {
+                          if (enabled) {
+                            if (selected.length < elementCount) selected.add(element);
+                          } else {
+                            selected.remove(element);
+                          }
+                        }),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 8),
+                  KavelyntText('Éléments sélectionnés : ${selected.length}/$elementCount'),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const KavelyntText('Annuler'),
+              ),
+              FilledButton(
+                onPressed: selected.length != elementCount
+                    ? null
+                    : () => Navigator.pop(dialogContext, {
+                        'species': species,
+                        'elementCount': elementCount,
+                        'elements': selected.toList(),
+                      }),
+                child: const KavelyntText('Enregistrer'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (selection == null || !mounted) return;
+    await _run('Ton Gardien personnalisé a été enregistré.', () async {
+      await FirebaseFirestore.instance.runTransaction((tx) async {
+        final snap = await tx.get(_state);
+        final values = {
+          'species': selection['species'],
+          'elementCount': selection['elementCount'],
+          'elements': selection['elements'],
+          'updatedAt': FieldValue.serverTimestamp(),
+        };
+        if (snap.exists) {
+          tx.update(_state, values);
+        } else {
+          tx.set(_state, {...await _initialState(), ...values});
+        }
+      });
+    });
+  }
+
   Future<void> _drawSpecies() => _run('Tirage du Gardien effectué.', () async {
     const species = ['Dragon', 'Phénix', 'Griffon'];
     await FirebaseFirestore.instance.runTransaction((tx) async {
@@ -217,15 +332,28 @@ class _GuardianHubPageState extends State<GuardianHubPage> {
             if (_message != null) KavelyntText(_message!, style: const TextStyle(color: Colors.greenAccent)),
             if (_error != null) KavelyntText(_error!, style: const TextStyle(color: Colors.redAccent)),
             const SizedBox(height: 8),
-            _drawCard('Forme du Gardien', 'Dragon • Phénix • Griffon',
-              'Tirages : ${_isFounder ? 'Illimités' : '$speciesUsed / ${1 + speciesBonus}'}',
-              _drawSpecies, !_isFounder && speciesUsed >= 1 + speciesBonus),
-            _drawCard('Nombre d’éléments', '95 % : un élément • 5 % : deux éléments',
-              'Tirages : ${_isFounder ? 'Illimités' : '$numberUsed / ${3 + numberBonus}'}',
-              _drawElementCount, !_isFounder && numberUsed >= 3 + numberBonus),
-            _drawCard('Éléments', 'Feu, Eau, Glace, Foudre, Terre, Vent, Lumière, Ténèbres, Nature, Arcanique',
-              'Tirages : ${_isFounder ? 'Illimités' : '$elementUsed / ${3 + elementBonus}'}',
-              _drawElements, !_isFounder && elementUsed >= 3 + elementBonus),
+            if (_isFounder)
+              Card(
+                child: ListTile(
+                  title: const KavelyntText('Configuration du Gardien'),
+                  subtitle: const KavelyntText('Choisis directement son espèce, son nombre d’éléments et ses éléments. Aucun tirage consommé.'),
+                  trailing: FilledButton(
+                    onPressed: _busy ? null : _chooseGuardian,
+                    child: const KavelyntText('Choisir'),
+                  ),
+                ),
+              )
+            else ...[
+              _drawCard('Forme du Gardien', 'Dragon • Phénix • Griffon',
+                'Tirages : $speciesUsed / ${1 + speciesBonus}',
+                _drawSpecies, speciesUsed >= 1 + speciesBonus),
+              _drawCard('Nombre d’éléments', '95 % : un élément • 5 % : deux éléments',
+                'Tirages : $numberUsed / ${3 + numberBonus}',
+                _drawElementCount, numberUsed >= 3 + numberBonus),
+              _drawCard('Éléments', 'Feu, Eau, Glace, Foudre, Terre, Vent, Lumière, Ténèbres, Nature, Arcanique',
+                'Tirages : $elementUsed / ${3 + elementBonus}',
+                _drawElements, elementUsed >= 3 + elementBonus),
+            ],
             const SizedBox(height: 12),
             OutlinedButton.icon(onPressed: () => Navigator.push(context,
               MaterialPageRoute(builder: (_) => const SpecialCodePage())),
