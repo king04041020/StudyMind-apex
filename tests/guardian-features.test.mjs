@@ -84,7 +84,10 @@ test("Founder gets account-specific unlimited app and Guardian quotas", () => {
 
 test("The selected language translates main screens and Guardian screens through one shared dictionary", () => {
   assert.match(main, /import 'app_text\.dart'/);
-  assert.match(main, /kavelyntUiTranslations = map/);
+  assert.match(main, /setKavelyntUiTranslations\(map\)/);
+  assert.match(main, /cacheComplete = _uiTranslationCatalog\.every/);
+  assert.match(appText, /ValueListenableBuilder<int>/);
+  assert.match(appText, /kavelyntUiTranslationRevision\.value\+\+/);
   assert.match(appText, /class KavelyntText extends StatelessWidget/);
   assert.match(hub, /KavelyntText\('GARDIEN'/);
   assert.doesNotMatch(hub, /\bconst Text\(/);
