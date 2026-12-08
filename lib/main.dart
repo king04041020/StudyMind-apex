@@ -262,6 +262,20 @@ const List<String> _uiTranslationCatalog = [
   "Dragon",
   "Phénix",
   "Griffon",
+  "Forme du Gardien",
+  "Dragon • Phénix • Griffon",
+  "Nombre d’éléments",
+  "95 % : un élément • 5 % : deux éléments",
+  "Éléments",
+  "Feu, Eau, Glace, Foudre, Terre, Vent, Lumière, Ténèbres, Nature, Arcanique",
+  "MISSION QUOTIDIENNE",
+  "Échauffement intellectuel",
+  "Mission accomplie.",
+  "Termine correctement un exercice.",
+  "TERMINÉE",
+  "+1 PR",
+  "Réalise la quête et explique ta réponse.",
+  "Mode fondateur : aucune limite de tirage ni de génération.",
 ];
 String _uiText(String value) => translateKavelyntUi(value);
 
@@ -2082,7 +2096,7 @@ class _ExercisePageState extends State<ExercisePage> {
       'type': 'exercise', 'course': widget.course.name, 'content': content,
       'difficulty': _difficulty, 'createdAt': DateTime.now().toIso8601String(),
     });
-    if (saved.length > 100) saved = saved.take(100).toList();
+    if (FirebaseAuth.instance.currentUser?.uid != _kavelyntFounderUid && saved.length > 100) saved = saved.take(100).toList();
     await prefs.setString('studyArtifacts', jsonEncode(saved));
 
     final user = FirebaseAuth.instance.currentUser;
