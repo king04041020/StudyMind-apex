@@ -78,7 +78,6 @@ service cloud.firestore {
           && request.resource.data.guideCompletedAt == request.time;
         allow delete: if false;
       }
-    }
 
       match /notificationSettings/{settingsId} {
         allow read: if owns(userId) && settingsId == 'main';
@@ -217,6 +216,7 @@ service cloud.firestore {
           );
         allow update, delete: if false;
       }
+    }
 
     match /systemCodes/{codeId} {
       allow read: if signedIn();
