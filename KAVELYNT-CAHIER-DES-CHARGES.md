@@ -284,3 +284,97 @@ Prévoir un onglet ARENA avec : Combattre, Mes créatures/Équipe, Énergie et h
 
 Les valeurs exactes des gains d'énergie, coûts variables des combats, barèmes de PC gagnés/perdus, plafonds quotidiens, règles de matchmaking, capacités et raretés, nombre de gagnants du tirage et probabilités de récompense restent à définir et tester avant développement.
 
+## 19. KAVELYNT PREMIUM — première version
+
+### Formules et avantages
+
+KAVELYNT propose une formule gratuite et une formule PREMIUM. PREMIUM comprend :
+
+**IA et assistance**
+- Un quota très élevé de messages IA.
+- Des réponses IA prioritaires et plus rapides.
+- Une mémoire et une personnalisation avancées de l'assistant.
+- La conversation vocale avec l'IA.
+- Une analyse plus poussée des documents et images.
+
+**Révisions et apprentissage**
+- Des quotas augmentés de génération de fiches et d'exercices.
+- Des téléchargements PDF supplémentaires.
+- Des corrections détaillées et expliquées.
+- Des plans de révision personnalisés.
+- Des quiz et examens blancs personnalisés.
+
+**Personnalisation**
+- Des thèmes visuels exclusifs.
+- Des avatars et apparences exclusifs.
+- Des effets visuels de profil et de rang.
+- La personnalisation visuelle du Gardien.
+- Des cadres et badges PREMIUM sur le profil.
+
+**Confort et stockage**
+- La consultation hors ligne de certaines fiches.
+- Un espace de stockage supplémentaire.
+- Une synchronisation et une sauvegarde avancées.
+- Une expérience sans publicité si des publicités sont proposées dans l'application.
+
+**Statistiques et progression**
+- Des statistiques détaillées de progression.
+- Un historique avancé des révisions.
+- La détection des points faibles scolaires.
+- Des recommandations intelligentes de révision.
+- Un calendrier de révision intelligent.
+
+**Communauté — phase ultérieure**
+- Un badge PREMIUM dans la communauté.
+- Un profil communautaire personnalisable.
+- Des thèmes de conversation exclusifs.
+Ces trois avantages ne seront activés qu'après la mise en service de l'espace communautaire.
+
+### Quotas de génération
+
+Les générations PREMIUM ne sont pas illimitées. Les quotas sont multipliés par cinq par rapport à la formule gratuite :
+
+| Fonctionnalité | Gratuit | PREMIUM |
+|---|---:|---:|
+| Fiches complètes par chapitre | 3 | 15 |
+| Fiches par sous-point | 2 | 10 |
+| Générations d'exercices par chapitre | 3 | 15 |
+| Téléchargements PDF par chapitre | 3 | 15 |
+| Générations de quêtes personnalisées par semaine | 3 | 15 |
+
+Les compteurs restent distincts et attachés à leur chapitre, sous-point ou période. Le serveur applique et vérifie les quotas ; l'interface seule ne peut pas les contourner.
+
+### Prix et modalités
+
+| Durée | Prix de référence |
+|---|---:|
+| Hebdomadaire | 4,99 EUR ou USD |
+| Mensuelle | 9,99 EUR ou USD |
+| Annuelle | 29,99 EUR ou USD |
+
+Devises prévues : EUR, USD et CDF. Les montants exacts en CDF et les règles de conversion/régionalisation restent à valider avant toute facturation.
+
+Moyens de paiement prévus :
+- RDC : M-Pesa et Orange Money.
+- France : Visa, Mastercard et Google Pay.
+
+Les trois durées proposent au choix le renouvellement automatique ou le renouvellement manuel. L'utilisateur peut annuler à tout moment. Prévoir la gestion des paiements échoués, les remboursements selon des conditions clairement affichées, l'historique des paiements et les reçus.
+
+Un essai gratuit de 4 jours est prévu une seule fois par compte. Le serveur doit empêcher la répétition de l'essai, y compris après annulation ou expiration. Les conditions de fin d'essai, l'existence éventuelle d'un renouvellement automatique, le moyen de paiement requis et toute date de prélèvement doivent être expliqués clairement avant activation ; aucune facturation surprise.
+
+### Contrôle fondateur
+
+Le compte fondateur dispose d'un contrôle PREMIUM de test et de gestion :
+- Le fondateur peut passer librement son propre compte de Gratuit à PREMIUM et de PREMIUM à Gratuit.
+- Ce changement est gratuit, sans paiement, sans essai et sans échéance.
+- Il peut activer ou désactiver les droits PREMIUM pour tester les deux expériences.
+- Cette dérogation est strictement réservée à l'identité fondatrice vérifiée côté serveur ; elle ne doit pas être activable par un champ de profil, un paramètre client ou une requête utilisateur ordinaire.
+- Les changements sont journalisés. Ils ne créent ni transaction ni abonnement payant et ne doivent pas être accessibles aux autres utilisateurs.
+
+### Équité et protections
+
+PREMIUM ne doit pas être pay-to-win : aucun avantage d'abonnement ne doit acheter de l'énergie Arena, des points de combat, des chances de tirage supérieures ou une puissance compétitive directe. Les avantages communautaires restent soumis aux règles de sécurité et de modération. Les limites de coût, d'abus, de stockage et d'utilisation IA doivent être appliquées côté serveur.
+
+### Éléments à finaliser avant activation commerciale
+
+Valider les prix exacts en CDF, les prestataires de paiement réellement disponibles, les règles fiscales et de remboursement, les conditions d'essai et de renouvellement, les textes légaux et les exigences des boutiques d'applications. Ne pas activer de paiement réel tant que ces éléments et les tests serveur ne sont pas validés.
