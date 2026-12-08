@@ -283,6 +283,10 @@ const List<String> _uiTranslationCatalog = [
   "Secondaire",
   "Quête",
   "E — 0 PR\nD — 50 PR\nC — 150 PR\nB — 350 PR\nA — 750 PR\nS — 1 500 PR\nSS — 3 000 PR\nSSS — 5 000 PR",
+  "Gardien : {guardian}",
+  "Tirage du Gardien effectué.",
+  "Nombre d’éléments tiré.",
+  "Tirage élémentaire effectué.",
 ];
 String _uiText(String value) => translateKavelyntUi(value);
 
@@ -2770,7 +2774,7 @@ class _ProfilePage extends StatelessWidget {
                   return Card(child: ListTile(
                     leading: const Icon(Icons.shield_moon_outlined, color: kavelyntGold, size: 30),
                     title: KText('Mascotte : $mascot'),
-                    subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [KText('Gardien : $guardian'), if (elements.isNotEmpty) KText(elements), KText(isFounder ? 'Pouvoir du fondateur actif' : 'Attribution définitive')]),
+                    subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [KText('Gardien : ${_uiText(guardian)}'), if (elements.isNotEmpty) KText(elements), KText(isFounder ? 'Pouvoir du fondateur actif' : 'Attribution définitive')]),
                     trailing: isFounder ? const Icon(Icons.edit_outlined, color: systemBlue) : null,
                     onTap: isFounder ? () => _founderMascotDialog(context, mascot) : null,
                   ));
