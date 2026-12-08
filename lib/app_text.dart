@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Shared translation dictionary used by every KAVELYNT screen.
+/// One shared dictionary for all KAVELYNT screens.
 Map<String, String> kavelyntUiTranslations = <String, String>{};
 final ValueNotifier<int> kavelyntUiTranslationRevision = ValueNotifier<int>(0);
 
@@ -24,1626 +24,167 @@ String translateKavelyntUi(String value) {
 
   Match? match = RegExp(r'^(\d+) XP$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, '{points} XP', {'points': match.group(1)!});
+
   match = RegExp(r'^(\d+) points de réussite$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, '{points} points de réussite', {'points': match.group(1)!});
+
   match = RegExp(r'^CHASSEUR DE RANG (.+)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'CHASSEUR DE RANG {rank}', {'rank': match.group(1)!});
+
   match = RegExp(r'^Rang (.+)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Rang {rank}', {'rank': match.group(1)!});
+
   match = RegExp(r'^(\d+) questions$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, '{count} questions', {'count': match.group(1)!});
+
   match = RegExp(r'^Générations cette semaine : (\d+) / 3$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Générations cette semaine : {count} / 3', {'count': match.group(1)!});
+
   match = RegExp(r'^(.+) : \+(\d+) PR$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, '{label} : +{points} PR', {'label': translateKavelyntUi(match.group(1)!), 'points': match.group(2)!});
+
   match = RegExp(r'^Mascotte : (.+)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Mascotte : {mascot}', {'mascot': match.group(1)!});
+
   match = RegExp(r'^Mascotte modifiée : (.+)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Mascotte modifiée : {mascot}', {'mascot': match.group(1)!});
+
   match = RegExp(r'^Ton Gardien est le (.+)\.$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Ton Gardien est le {guardian}.', {'guardian': match.group(1)!});
+
   match = RegExp(r'^Gardien : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Gardien : {guardian}', {'guardian': match.group(1)!});
+
   match = RegExp(r'^Page (\d+) ajoutée$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Page {count} ajoutée', {'count': match.group(1)!});
+
   match = RegExp(r'^(.+) : prévu dans une prochaine version\.$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, '{feature} : prévu dans une prochaine version.', {'feature': match.group(1)!});
+
   match = RegExp(r'^Matière « (.+) » créée et enregistrée\.$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Matière « {name} » créée et enregistrée.', {'name': match.group(1)!});
+
   match = RegExp(r'^Affinité : (\d+) élément\(s\)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Affinité : {count} élément(s)', {'count': match.group(1)!});
+
   match = RegExp(r'^Chapitres : (\d+)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Chapitres : {count}', {'count': match.group(1)!});
+
   match = RegExp(r'^Chapitres \((\d+)/5\)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Chapitres ({count}/5)', {'count': match.group(1)!});
+
   match = RegExp(r'^Sous-points (\d+) • Fiches (\d+) • Exercices (\d+) • PDF (\d+)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Sous-points {points} • Fiches {sheets} • Exercices {exercises} • PDF {pdf}', {'points': match.group(1)!, 'sheets': match.group(2)!, 'exercises': match.group(3)!, 'pdf': match.group(4)!});
+
   match = RegExp(r'^Sous-points (\d+)/7 • Fiches (\d+)/3 • Exercices (\d+)/3 • PDF (\d+)/3$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Sous-points {points}/7 • Fiches {sheets}/3 • Exercices {exercises}/3 • PDF {pdf}/3', {'points': match.group(1)!, 'sheets': match.group(2)!, 'exercises': match.group(3)!, 'pdf': match.group(4)!});
+
   match = RegExp(r'^Fiches (\d+) • Photos (\d+)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Fiches {sheets} • Photos {photos}', {'sheets': match.group(1)!, 'photos': match.group(2)!});
+
   match = RegExp(r'^Fiches (\d+)/2 • Photos (\d+)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Fiches {sheets}/2 • Photos {photos}', {'sheets': match.group(1)!, 'photos': match.group(2)!});
+
   match = RegExp(r'^Tirages : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Tirages : {count}', {'count': match.group(1)!});
+
   match = RegExp(r'^Code (.+) créé\.$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Code {code} créé.', {'code': match.group(1)!});
+
   match = RegExp(r'^Début : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Début : {date}', {'date': match.group(1)!});
+
   match = RegExp(r'^Fin : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Fin : {date}', {'date': match.group(1)!});
+
+  match = RegExp(r'^Expiration : (.*)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Expiration : {date}', {'date': match.group(1)!});
+
   match = RegExp(r'^(\d+) compte\(s\) ont ouvert cette annonce$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, '{count} compte(s) ont ouvert cette annonce', {'count': match.group(1)!});
-  match = RegExp(r'^Traduction de l’interface impossible pour le moment : (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Traduction de l’interface impossible pour le moment : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Traduction de l’interface impossible pour le moment : {error}', {'error': match.group(1)!});
-  match = RegExp(r'^Quêtes IA : (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Quêtes IA : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Quêtes IA : {error}', {'error': match.group(1)!});
-  match = RegExp(r'^Matière créée sur cet appareil ; synchronisation à réessayer : (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Matière créée sur cet appareil ; synchronisation à réessayer : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Matière créée sur cet appareil ; synchronisation à réessayer : {error}', {'error': match.group(1)!});
-  match = RegExp(r'^Matière « (.*) » créée à partir de (\d+) page\(s\)\. so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Matière « (.*) » créée à partir de (\d+) page\(s\)\.$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Matière « {title} » créée à partir de {count} page(s).', {'title': match.group(1)!, 'count': match.group(2)!});
-  match = RegExp(r'^Import des photos impossible : (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Import des photos impossible : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Import des photos impossible : {error}', {'error': match.group(1)!});
-  match = RegExp(r'^Téléchargement impossible : (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Téléchargement impossible : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Téléchargement impossible : {error}', {'error': match.group(1)!});
-  match = RegExp(r'^Feuille d’exercices impossible : (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Feuille d’exercices impossible : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Feuille d’exercices impossible : {error}', {'error': match.group(1)!});
-  match = RegExp(r'^Import impossible : (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Import impossible : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Import impossible : {error}', {'error': match.group(1)!});
-  match = RegExp(r'^Création de fiche impossible : (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Création de fiche impossible : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Création de fiche impossible : {error}', {'error': match.group(1)!});
-  match = RegExp(r'^Ajouter un chapitre • (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Ajouter un chapitre • (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Ajouter un chapitre • {name}', {'name': match.group(1)!});
-  match = RegExp(r'^Ajouter un sous-point • (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Ajouter un sous-point • (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Ajouter un sous-point • {name}', {'name': match.group(1)!});
-  match = RegExp(r'^Fiche IA • (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Fiche IA • (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Fiche IA • {name}', {'name': match.group(1)!});
-  match = RegExp(r'^Supprimer (\d+) matière\(s\) sélectionnée\(s\) \? Cette action ne peut pas être annulée\. so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Supprimer (\d+) matière\(s\) sélectionnée\(s\) \? Cette action ne peut pas être annulée\.$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Supprimer {count} matière(s) sélectionnée(s) ? Cette action ne peut pas être annulée.', {'count': match.group(1)!});
-  match = RegExp(r'^(\d+) matière\(s\) sélectionnée\(s\) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^(\d+) matière\(s\) sélectionnée\(s\)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, '{count} matière(s) sélectionnée(s)', {'count': match.group(1)!});
-  match = RegExp(r'^Supprimer (\d+) document\(s\) sélectionné\(s\) \? so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Supprimer (\d+) document\(s\) sélectionné\(s\) \?$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Supprimer {count} document(s) sélectionné(s) ?', {'count': match.group(1)!});
-  match = RegExp(r'^Récompense : \+(\d+) PR so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Récompense : \+(\d+) PR$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Récompense : +{points} PR', {'points': match.group(1)!});
-  match = RegExp(r'^QUÊTE SECRÈTE • (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^QUÊTE SECRÈTE • (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'QUÊTE SECRÈTE • {course}', {'course': match.group(1)!});
-  match = RegExp(r'^Photo non enregistrée : (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Photo non enregistrée : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Photo non enregistrée : {error}', {'error': match.group(1)!});
-  match = RegExp(r'^Suppression impossible : (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Suppression impossible : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Suppression impossible : {error}', {'error': match.group(1)!});
-  match = RegExp(r'^Modification impossible : (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Modification impossible : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Modification impossible : {error}', {'error': match.group(1)!});
-  match = RegExp(r'^Préférence non enregistrée : (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Préférence non enregistrée : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Préférence non enregistrée : {error}', {'error': match.group(1)!});
-  match = RegExp(r'^Modification refusée : (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Modification refusée : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Modification refusée : {error}', {'error': match.group(1)!});
-  match = RegExp(r'^Pose une question à (.*)\. Le contenu de ta matière sera transmis si disponible\. so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Pose une question à (.*)\. Le contenu de ta matière sera transmis si disponible\.$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Pose une question à {assistantName}. Le contenu de ta matière sera transmis si disponible.', {'assistantName': match.group(1)!});
-  match = RegExp(r'^Kavelynt • (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Kavelynt • (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Kavelynt • {assistantName}', {'assistantName': match.group(1)!});
-  match = RegExp(r'^Notifications indisponibles : (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^Notifications indisponibles : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Notifications indisponibles : {error}', {'error': match.group(1)!});
-  match = RegExp(r'^Expiration : (.*) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
 
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
-  if (match != null) return _replaceTemplate(value, 'Expiration : {date}', {'date': match.group(1)!});
-  match = RegExp(r'^(.+) • (.+) so open tabs and nested routes refresh.
-class KavelyntText extends StatelessWidget {
-  const KavelyntText(
-    this.data, {
-    super.key,
-    this.style,
-    this.strutStyle,
-    this.textAlign,
-    this.textDirection,
-    this.locale,
-    this.softWrap,
-    this.overflow,
-    this.maxLines,
-    this.semanticsLabel,
-    this.textWidthBasis,
-    this.textHeightBehavior,
-    this.selectionColor,
-    this.textScaler,
-  });
-
-  final String data;
-  final TextStyle? style;
-  final StrutStyle? strutStyle;
-  final TextAlign? textAlign;
-  final TextDirection? textDirection;
-  final Locale? locale;
-  final bool? softWrap;
-  final TextOverflow? overflow;
-  final int? maxLines;
-  final String? semanticsLabel;
-  final TextWidthBasis? textWidthBasis;
-  final TextHeightBehavior? textHeightBehavior;
-  final Color? selectionColor;
-  final TextScaler? textScaler;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: kavelyntUiTranslationRevision,
-    builder: (context, revision, child) => Text(
-      translateKavelyntUi(data),
-      style: style,
-      strutStyle: strutStyle,
-      textAlign: textAlign,
-      textDirection: textDirection,
-      locale: locale,
-      softWrap: softWrap,
-      overflow: overflow,
-      maxLines: maxLines,
-      semanticsLabel: semanticsLabel,
-      textWidthBasis: textWidthBasis,
-      textHeightBehavior: textHeightBehavior,
-      selectionColor: selectionColor,
-      textScaler: textScaler,
-    ),
-  );
-}
-).firstMatch(value);
+  match = RegExp(r'^(.+) • (.+)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, '{assistantName} • {assistantStyle}', {'assistantName': match.group(1)!, 'assistantStyle': match.group(2)!});
+
   return value;
 }
 
-/// Listens to the shared language revision so open tabs and nested routes refresh.
+/// Updates text on already-open pages, nested routes and dialogs.
 class KavelyntText extends StatelessWidget {
   const KavelyntText(
     this.data, {
