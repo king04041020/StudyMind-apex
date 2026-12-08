@@ -30,8 +30,6 @@ String translateKavelyntUi(String value) {
   if (match != null) return _replaceTemplate(value, 'CHASSEUR DE RANG {rank}', {'rank': match.group(1)!});
   match = RegExp(r'^Rang (.+)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Rang {rank}', {'rank': match.group(1)!});
-  match = RegExp(r'^(.+) • (.+)$').firstMatch(value);
-  if (match != null) return _replaceTemplate(value, '{assistantName} • {assistantStyle}', {'assistantName': match.group(1)!, 'assistantStyle': match.group(2)!});
   match = RegExp(r'^(\d+) questions$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, '{count} questions', {'count': match.group(1)!});
   match = RegExp(r'^Générations cette semaine : (\d+) / 3$').firstMatch(value);
@@ -1584,6 +1582,64 @@ class KavelyntText extends StatelessWidget {
 }
 ).firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Expiration : {date}', {'date': match.group(1)!});
+  match = RegExp(r'^(.+) • (.+) so open tabs and nested routes refresh.
+class KavelyntText extends StatelessWidget {
+  const KavelyntText(
+    this.data, {
+    super.key,
+    this.style,
+    this.strutStyle,
+    this.textAlign,
+    this.textDirection,
+    this.locale,
+    this.softWrap,
+    this.overflow,
+    this.maxLines,
+    this.semanticsLabel,
+    this.textWidthBasis,
+    this.textHeightBehavior,
+    this.selectionColor,
+    this.textScaler,
+  });
+
+  final String data;
+  final TextStyle? style;
+  final StrutStyle? strutStyle;
+  final TextAlign? textAlign;
+  final TextDirection? textDirection;
+  final Locale? locale;
+  final bool? softWrap;
+  final TextOverflow? overflow;
+  final int? maxLines;
+  final String? semanticsLabel;
+  final TextWidthBasis? textWidthBasis;
+  final TextHeightBehavior? textHeightBehavior;
+  final Color? selectionColor;
+  final TextScaler? textScaler;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: kavelyntUiTranslationRevision,
+    builder: (context, revision, child) => Text(
+      translateKavelyntUi(data),
+      style: style,
+      strutStyle: strutStyle,
+      textAlign: textAlign,
+      textDirection: textDirection,
+      locale: locale,
+      softWrap: softWrap,
+      overflow: overflow,
+      maxLines: maxLines,
+      semanticsLabel: semanticsLabel,
+      textWidthBasis: textWidthBasis,
+      textHeightBehavior: textHeightBehavior,
+      selectionColor: selectionColor,
+      textScaler: textScaler,
+    ),
+  );
+}
+).firstMatch(value);
+  if (match != null) return _replaceTemplate(value, '{assistantName} • {assistantStyle}', {'assistantName': match.group(1)!, 'assistantStyle': match.group(2)!});
   return value;
 }
 
