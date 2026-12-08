@@ -410,6 +410,7 @@ bool _hasPositiveAiVerdict(String output) {
 }
 
 // Kavelynt — application éducative personnalisée.
+// Founder access, Guardian state and shared UI locale corrections are covered by PR #14 regression checks.
 class KavelyntApp extends StatefulWidget {
   const KavelyntApp({super.key});
 
