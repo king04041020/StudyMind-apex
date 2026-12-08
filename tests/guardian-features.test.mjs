@@ -111,3 +111,15 @@ test("Dynamic interface strings are translated without generic bullet matching t
   assert.match(main, /setKavelyntUiTranslations\(map\)/);
   assert.match(main, /cacheComplete = _uiTranslationCatalog\.every/);
 });
+
+
+test("Only the founder can directly choose a complete Guardian identity without consuming draws", () => {
+  assert.match(hub, /Future<void> _chooseGuardian\(\) async/);
+  assert.match(hub, /if \(!_isFounder \|\| _busy\) return/);
+  assert.match(hub, /'species': selection\['species'\]/);
+  assert.match(hub, /'elementCount': selection\['elementCount'\]/);
+  assert.match(hub, /'elements': selection\['elements'\]/);
+  assert.match(hub, /if \(_isFounder\)[\s\S]*Configuration du Gardien[\s\S]*else \.\.\.\[/);
+  assert.match(rules, /isFounder\(\)[\s\S]*affectedKeys\(\)\.hasOnly\(\['species', 'elementCount', 'elements', 'updatedAt'\]\)/);
+  assert.match(rules, /request\.resource\.data\.elements\.size\(\) == request\.resource\.data\.elementCount/);
+});
