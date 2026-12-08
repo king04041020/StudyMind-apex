@@ -45,7 +45,139 @@ String translateKavelyntUi(String value) {
   if (match != null) return _replaceTemplate(value, 'Matière « {name} » créée et enregistrée.', {'name': match.group(1)!});
   match = RegExp(r'^Affinité : (\d+) élément\(s\)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Affinité : {count} élément(s)', {'count': match.group(1)!});
-  match = RegExp(r'^Tirages : (.*)$').firstMatch(value);
+  match = RegExp(r'^Code (.+) créé\.
+  if (match != null) return _replaceTemplate(value, 'Tirages : {count}', {'count': match.group(1)!});
+  match = RegExp(r'^Début : (.*)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Début : {date}', {'date': match.group(1)!});
+  match = RegExp(r'^Fin : (.*)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Fin : {date}', {'date': match.group(1)!});
+  match = RegExp(r'^(\d+) compte\(s\) ont ouvert cette annonce$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, '{count} compte(s) ont ouvert cette annonce', {'count': match.group(1)!});
+  return value;
+}
+
+/// Text widget that resolves its text at build time, so a language change
+/// refreshes labels on already-open routes and dialogs too.
+class KavelyntText extends StatelessWidget {
+  const KavelyntText(
+    this.data, {
+    super.key,
+    this.style,
+    this.strutStyle,
+    this.textAlign,
+    this.textDirection,
+    this.locale,
+    this.softWrap,
+    this.overflow,
+    this.maxLines,
+    this.semanticsLabel,
+    this.textWidthBasis,
+    this.textHeightBehavior,
+    this.selectionColor,
+    this.textScaler,
+  });
+
+  final String data;
+  final TextStyle? style;
+  final StrutStyle? strutStyle;
+  final TextAlign? textAlign;
+  final TextDirection? textDirection;
+  final Locale? locale;
+  final bool? softWrap;
+  final TextOverflow? overflow;
+  final int? maxLines;
+  final String? semanticsLabel;
+  final TextWidthBasis? textWidthBasis;
+  final TextHeightBehavior? textHeightBehavior;
+  final Color? selectionColor;
+  final TextScaler? textScaler;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    translateKavelyntUi(data),
+    style: style,
+    strutStyle: strutStyle,
+    textAlign: textAlign,
+    textDirection: textDirection,
+    locale: locale,
+    softWrap: softWrap,
+    overflow: overflow,
+    maxLines: maxLines,
+    semanticsLabel: semanticsLabel,
+    textWidthBasis: textWidthBasis,
+    textHeightBehavior: textHeightBehavior,
+    selectionColor: selectionColor,
+    textScaler: textScaler,
+  );
+}
+).firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Code {code} créé.', {'code': match.group(1)!});
+  match = RegExp(r'^Tirages : (.*)
+  if (match != null) return _replaceTemplate(value, 'Tirages : {count}', {'count': match.group(1)!});
+  match = RegExp(r'^Début : (.*)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Début : {date}', {'date': match.group(1)!});
+  match = RegExp(r'^Fin : (.*)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Fin : {date}', {'date': match.group(1)!});
+  match = RegExp(r'^(\d+) compte\(s\) ont ouvert cette annonce$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, '{count} compte(s) ont ouvert cette annonce', {'count': match.group(1)!});
+  return value;
+}
+
+/// Text widget that resolves its text at build time, so a language change
+/// refreshes labels on already-open routes and dialogs too.
+class KavelyntText extends StatelessWidget {
+  const KavelyntText(
+    this.data, {
+    super.key,
+    this.style,
+    this.strutStyle,
+    this.textAlign,
+    this.textDirection,
+    this.locale,
+    this.softWrap,
+    this.overflow,
+    this.maxLines,
+    this.semanticsLabel,
+    this.textWidthBasis,
+    this.textHeightBehavior,
+    this.selectionColor,
+    this.textScaler,
+  });
+
+  final String data;
+  final TextStyle? style;
+  final StrutStyle? strutStyle;
+  final TextAlign? textAlign;
+  final TextDirection? textDirection;
+  final Locale? locale;
+  final bool? softWrap;
+  final TextOverflow? overflow;
+  final int? maxLines;
+  final String? semanticsLabel;
+  final TextWidthBasis? textWidthBasis;
+  final TextHeightBehavior? textHeightBehavior;
+  final Color? selectionColor;
+  final TextScaler? textScaler;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    translateKavelyntUi(data),
+    style: style,
+    strutStyle: strutStyle,
+    textAlign: textAlign,
+    textDirection: textDirection,
+    locale: locale,
+    softWrap: softWrap,
+    overflow: overflow,
+    maxLines: maxLines,
+    semanticsLabel: semanticsLabel,
+    textWidthBasis: textWidthBasis,
+    textHeightBehavior: textHeightBehavior,
+    selectionColor: selectionColor,
+    textScaler: textScaler,
+  );
+}
+).firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Tirages : {count}', {'count': match.group(1)!});
   match = RegExp(r'^Début : (.*)$').firstMatch(value);
   if (match != null) return _replaceTemplate(value, 'Début : {date}', {'date': match.group(1)!});
