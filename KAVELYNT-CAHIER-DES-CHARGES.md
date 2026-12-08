@@ -1,6 +1,6 @@
 # KAVELYNT — Cahier des charges produit
 
-Dernière mise à jour : 3 décembre 2026
+Dernière mise à jour : 8 décembre 2026
 
 ## 1. Vision et identité
 
@@ -207,3 +207,80 @@ L'APK Android et le site Web sont deux interfaces du même compte KAVELYNT, jama
 Le pseudo, la photo, le rang, les PR, le Gardien, ses éléments, son niveau, ses compétences, les tirages, les quêtes, les cours, les fiches, les exercices, les conversations IA, les codes et les historiques doivent être identiques sur les deux plateformes. Une modification effectuée sur le Web doit apparaître sur Android, et inversement, sans action manuelle de transfert. Les changements hors ligne sont mis en attente puis synchronisés au retour du réseau, sans écraser les modifications concurrentes.
 
 La recette finale doit vérifier au minimum : modification du rang sur Android puis lecture sur le Web ; évolution du Gardien sur le Web puis lecture sur Android ; création et validation d'un code sur une plateforme puis vérification sur l'autre. La synchronisation n'est pas déclarée validée avant ces tests croisés.
+
+
+## 18. KAVELYNT ARENA — combats entre Gardiens
+
+### Vision
+
+KAVELYNT ARENA relie les efforts éducatifs à une compétition stratégique : les révisions et les exercices vérifiés permettent de gagner de l'énergie ; cette énergie sert à participer aux combats entre équipes de Gardiens. Le système doit encourager l'apprentissage réel sans favoriser le paiement ni les activités répétitives artificielles.
+
+### Équipe de combat
+
+- Chaque combattant aligne exactement 3 créatures dans son équipe.
+- Les créatures proviennent du système de Gardiens existant : Dragon, Phénix et Griffon, avec leurs éléments et caractéristiques.
+- Les statistiques de combat comprennent au minimum attaque, défense, vitesse, magie et endurance.
+- Les espèces, éléments, compétences et choix tactiques doivent avoir des effets lisibles et équilibrés. La rareté ne doit pas garantir automatiquement la victoire.
+- Les créatures restent des compagnons évolutifs ; le système de combat ne remplace pas leur rôle d'accompagnement.
+
+### Énergie
+
+- L'énergie se gagne principalement par les révisions, les exercices réellement réussis et les quêtes éducatives vérifiées.
+- Une activité ne peut donner sa récompense qu'une seule fois lorsque celle-ci est conçue comme une récompense unique.
+- Les gains sont calculés et validés côté serveur, avec plafonds et contrôles anti-farming à définir lors de l'équilibrage.
+- L'énergie dépensée pour un combat a un coût variable selon le type de combat. Les coûts exacts et les différents formats seront définis avant l'implémentation.
+- Le client ne peut ni créer ni modifier directement son énergie. Les opérations de dépense doivent être atomiques afin d'empêcher les doubles combats ou les doubles dépenses.
+- Aucun achat d'énergie ne doit donner un avantage compétitif.
+
+### Déroulement hybride des combats
+
+Le mode choisi est hybride :
+1. Avant le combat, le joueur compose son équipe de 3 créatures, consulte les informations autorisées sur l'adversaire et choisit une approche tactique.
+2. Le joueur prépare sa stratégie et ses choix de compétences/formation.
+3. Le combat se déroule automatiquement selon les statistiques, éléments, compétences, vitesse et stratégie sélectionnée.
+4. Le serveur calcule le résultat, enregistre le journal du combat et met à jour les points.
+
+Les résultats ne doivent jamais être décidés uniquement par le client. Les règles doivent être reproductibles, contrôlables et protégées contre la manipulation.
+
+### Points de combat et défaites
+
+- Les points de combat (PC) sont distincts des points de réussite éducatifs (PR) et de l'énergie.
+- Les victoires font progresser le score compétitif selon un barème à définir.
+- Une défaite entraîne une petite perte de PC, selon un barème à définir et avec un plancher empêchant un score négatif injustifié.
+- Le calcul doit tenir compte de l'écart de niveau entre adversaires pour limiter les abus et les combats arrangés.
+- Les PR ne sont jamais retirés à cause d'une défaite en Arena.
+
+### Classements et saisons mensuelles
+
+- Les saisons compétitives durent un mois.
+- Un classement de saison mesure les performances obtenues pendant le mois et détermine les joueurs éligibles aux récompenses de fin de saison.
+- Décision explicite : aucune réinitialisation du total permanent de points de combat. Les PC cumulés sur le compte sont conservés d'une saison à l'autre.
+- Pour préserver l'équité des saisons mensuelles, conserver séparément le score obtenu pendant chaque saison, l'archiver à la clôture et ouvrir un nouveau compteur saisonnier pour le mois suivant. Cette ouverture ne supprime ni ne réduit le total permanent.
+- Conserver l'historique des saisons, les positions finales, les résultats et les récompenses.
+- Afficher distinctement le classement mensuel et le total permanent afin de ne pas les confondre.
+
+### Récompenses du Top 100
+
+- Seuls les 100 premiers du classement mensuel sont éligibles au tirage au sort de créatures de fin de saison.
+- Les modalités, le nombre de gagnants, les probabilités et les créatures disponibles doivent être annoncés clairement avant le tirage.
+- Le tirage doit être gratuit, vérifiable, journalisé et exécuté côté serveur ; aucune dépense d'argent ni achat de ticket ne donne accès à une meilleure chance.
+- Prévoir une protection contre les comptes multiples, les combats arrangés et les comportements artificiels visant à entrer dans le Top 100.
+- Les joueurs hors Top 100 conservent leur progression et peuvent participer à la saison suivante ; les récompenses de participation éventuelles restent à définir.
+
+### Sécurité et anti-triche
+
+- Valider côté serveur les gains et dépenses d'énergie, la composition autorisée des équipes, les combats, les résultats, les PC et les récompenses.
+- Empêcher la réutilisation d'une même transaction de combat et les doubles attributions.
+- Conserver un historique horodaté des combats et des changements de classement.
+- Détecter les combats répétés entre mêmes comptes, les résultats anormaux et les tentatives de manipulation.
+- Prévoir des limites raisonnables de combat et des mécanismes de signalement/révision.
+- Ne pas pénaliser les PR ni la progression éducative en cas de défaite.
+
+### Écrans Arena
+
+Prévoir un onglet ARENA avec : Combattre, Mes créatures/Équipe, Énergie et historique, Classement, Saison en cours, Résultats et historique des saisons.
+
+### Paramètres restant à équilibrer
+
+Les valeurs exactes des gains d'énergie, coûts variables des combats, barèmes de PC gagnés/perdus, plafonds quotidiens, règles de matchmaking, capacités et raretés, nombre de gagnants du tirage et probabilités de récompense restent à définir et tester avant développement.
+
