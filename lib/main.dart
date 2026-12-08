@@ -276,6 +276,7 @@ const List<String> _uiTranslationCatalog = [
   "+1 PR",
   "Réalise la quête et explique ta réponse.",
   "Mode fondateur : aucune limite de tirage ni de génération.",
+  "Code {code} créé.",
 ];
 String _uiText(String value) => translateKavelyntUi(value);
 
