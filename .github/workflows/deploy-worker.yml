@@ -7,7 +7,7 @@ on:
       - main
     paths:
       - "worker.js"
-      - "wrangler.toml"
+      - "wrangler.jsonc"
       - ".github/workflows/deploy-worker.yml"
 
 permissions:

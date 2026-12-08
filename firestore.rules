@@ -2,18 +2,16 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
+    function owns(userId) { return signedIn() && request.auth.uid == userId; }
     function isFounder() { return signedIn() && request.auth.uid == 'npOeGPmuHXQtQbkJZqcJwWz71y62'; }
 
     match /users/{userId} {
-      allow read: if signedIn() && request.auth.uid == userId;
+      allow read: if owns(userId);
       allow create, update, delete: if false;
 
-      // Une identité peut être créée une seule fois par son propriétaire.
-      // Elle reste ensuite immuable côté client.
       match /systemIdentity/{identityId} {
-        allow read: if signedIn() && request.auth.uid == userId;
-        allow create: if signedIn()
-          && request.auth.uid == userId
+        allow read: if owns(userId);
+        allow create: if owns(userId)
           && identityId == 'main'
           && request.resource.data.keys().hasOnly(['mascotName', 'guardian', 'assignedAt', 'schemaVersion'])
           && request.resource.data.keys().hasAll(['mascotName', 'guardian', 'assignedAt', 'schemaVersion'])
@@ -21,22 +19,239 @@ service cloud.firestore {
           && request.resource.data.guardian in ['Phénix', 'Dragon', 'Griffon']
           && request.resource.data.assignedAt == request.time
           && request.resource.data.schemaVersion == 1;
+        // Seul le fondateur peut changer le nom de sa propre mascotte.
+        // Le Gardien et la date d'attribution restent immuables.
+        allow update: if owns(userId)
+          && isFounder()
+          && identityId == 'main'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mascotName'])
+          && request.resource.data.mascotName in ['NEXAR', 'KAIROS', 'VYRAK', 'KIKO', 'MOKI', 'NYXO', 'KAYN', 'NOVA', 'LYNX']
+          && request.resource.data.guardian == resource.data.guardian
+          && request.resource.data.assignedAt == resource.data.assignedAt
+          && request.resource.data.schemaVersion == resource.data.schemaVersion;
+        allow delete: if false;
+      }
+
+      match /appData/{documentId} {
+        allow read: if owns(userId) && documentId == 'main';
+        allow create, update: if owns(userId) && documentId == 'main';
+        allow delete: if false;
+      }
+
+      match /profile/{profileId} {
+        allow read: if owns(userId) && profileId == 'main';
+        allow create, update: if owns(userId)
+          && profileId == 'main'
+          && request.resource.data.keys().hasOnly(['pseudo', 'gender', 'photoUrl', 'photoPath', 'photoData', 'updatedAt'])
+          && (!('pseudo' in request.resource.data) || request.resource.data.pseudo is string)
+          && (!('gender' in request.resource.data) || request.resource.data.gender in ['Je préfère ne pas répondre', 'Femme', 'Homme', 'Autre'])
+          && (!('photoUrl' in request.resource.data) || request.resource.data.photoUrl is string)
+          && (!('photoPath' in request.resource.data) || request.resource.data.photoPath is string)
+          && (!('photoData' in request.resource.data) || (request.resource.data.photoData is string && request.resource.data.photoData.size() <= 550000))
+          && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt == request.time);
+        allow delete: if false;
+      }
+
+      match /studyArtifacts/{artifactId} {
+        allow read, create, update, delete: if owns(userId);
+      }
+
+      match /assistantChats/{chatId}/messages/{messageId} {
+        allow read: if owns(userId);
+        allow create: if owns(userId)
+          && request.resource.data.keys().hasOnly(['role', 'text', 'createdAt'])
+          && request.resource.data.keys().hasAll(['role', 'text', 'createdAt'])
+          && request.resource.data.role in ['user', 'assistant']
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 20000
+          && request.resource.data.createdAt == request.time;
         allow update, delete: if false;
       }
+
+      match /appState/{stateId} {
+        allow read: if owns(userId) && stateId == 'guide';
+        allow create, update: if owns(userId)
+          && stateId == 'guide'
+          && request.resource.data.keys().hasOnly(['guideCompleted', 'guideCompletedAt'])
+          && request.resource.data.keys().hasAll(['guideCompleted', 'guideCompletedAt'])
+          && request.resource.data.guideCompleted == true
+          && request.resource.data.guideCompletedAt == request.time;
+        allow delete: if false;
+      }
     }
-    // État minimal du guide : l'utilisateur peut uniquement confirmer
-    // qu'il a terminé le guide, sans modifier le document principal du profil.
-    match /users/{userId}/appState/{stateId} {
-      allow read: if signedIn() && request.auth.uid == userId
-        && stateId == 'guide';
-      allow create, update: if signedIn()
-        && request.auth.uid == userId
-        && stateId == 'guide'
-        && request.resource.data.keys().hasOnly(['guideCompleted', 'guideCompletedAt'])
-        && request.resource.data.keys().hasAll(['guideCompleted', 'guideCompletedAt'])
-        && request.resource.data.guideCompleted == true
-        && request.resource.data.guideCompletedAt == request.time;
-      allow delete: if false;
+
+      match /notificationSettings/{settingsId} {
+        allow read: if owns(userId) && settingsId == 'main';
+        allow create, update: if owns(userId)
+          && settingsId == 'main'
+          && request.resource.data.keys().hasOnly(['frequency', 'categories', 'quietHoursStart', 'quietHoursEnd', 'updatedAt'])
+          && request.resource.data.frequency == 'balanced'
+          && request.resource.data.categories is map
+          && request.resource.data.categories.keys().hasOnly(['quests', 'courses', 'events', 'system'])
+          && request.resource.data.categories.keys().hasAll(['quests', 'courses', 'events', 'system'])
+          && request.resource.data.categories.quests is bool
+          && request.resource.data.categories.courses is bool
+          && request.resource.data.categories.events is bool
+          && request.resource.data.categories.system is bool
+          && request.resource.data.quietHoursStart is string
+          && request.resource.data.quietHoursEnd is string
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+
+      match /guardianState/{stateId} {
+        allow read: if owns(userId) && stateId == 'main';
+        allow create: if owns(userId) && stateId == 'main'
+          && request.resource.data.keys().hasOnly([
+            'species', 'speciesDraws', 'elements', 'elementCount',
+            'elementDraws', 'numberOfElementsDraws', 'bonusSpeciesDraws',
+            'bonusElementDraws', 'bonusNumberDraws', 'updatedAt'
+          ])
+          && request.resource.data.species in ['Dragon', 'Phénix', 'Griffon']
+          && request.resource.data.speciesDraws == 1
+          && request.resource.data.elements is list
+          && request.resource.data.elementCount in [1, 2]
+          && request.resource.data.elementDraws == 0
+          && request.resource.data.numberOfElementsDraws in [0, 1]
+          && request.resource.data.bonusSpeciesDraws == 0
+          && request.resource.data.bonusElementDraws == 0
+          && request.resource.data.bonusNumberDraws == 0
+          && request.resource.data.updatedAt == request.time;
+        allow update: if owns(userId) && stateId == 'main'
+          && (
+            (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['species', 'speciesDraws', 'updatedAt'])
+              && request.resource.data.species in ['Dragon', 'Phénix', 'Griffon']
+              && request.resource.data.speciesDraws == resource.data.speciesDraws + 1
+              && (isFounder() || resource.data.speciesDraws < 1 + resource.data.bonusSpeciesDraws)
+            )
+            ||
+            (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['elementCount', 'numberOfElementsDraws', 'elements', 'updatedAt'])
+              && request.resource.data.elementCount in [1, 2]
+              && request.resource.data.elements is list
+              && request.resource.data.numberOfElementsDraws == resource.data.numberOfElementsDraws + 1
+              && (isFounder() || resource.data.numberOfElementsDraws < 3 + resource.data.bonusNumberDraws)
+            )
+            ||
+            (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['elements', 'elementDraws', 'updatedAt'])
+              && request.resource.data.elements is list
+              && request.resource.data.elements.size() == resource.data.elementCount
+              && request.resource.data.elements.hasOnly(['Feu', 'Eau', 'Glace', 'Foudre', 'Terre', 'Vent', 'Lumière', 'Ténèbres', 'Nature', 'Arcanique'])
+              && request.resource.data.elementDraws == resource.data.elementDraws + 1
+              && (isFounder() || resource.data.elementDraws < 3 + resource.data.bonusElementDraws)
+            )
+            ||
+            (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'speciesDraws', 'elementDraws', 'numberOfElementsDraws',
+                'bonusSpeciesDraws', 'bonusElementDraws', 'bonusNumberDraws',
+                'lastRedeemedCode', 'updatedAt'
+              ])
+              && request.resource.data.lastRedeemedCode is string
+              && existsAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode))
+              && getAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode)).data.codeId == request.resource.data.lastRedeemedCode
+              && (
+                (getAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode)).data.benefit == 'reset_all'
+                  && request.resource.data.speciesDraws == 0
+                  && request.resource.data.elementDraws == 0
+                  && request.resource.data.numberOfElementsDraws == 0
+                  && request.resource.data.bonusSpeciesDraws == resource.data.bonusSpeciesDraws
+                  && request.resource.data.bonusElementDraws == resource.data.bonusElementDraws
+                  && request.resource.data.bonusNumberDraws == resource.data.bonusNumberDraws)
+                || (getAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode)).data.benefit == 'reset_species'
+                  && request.resource.data.speciesDraws == 0
+                  && request.resource.data.elementDraws == resource.data.elementDraws
+                  && request.resource.data.numberOfElementsDraws == resource.data.numberOfElementsDraws)
+                || (getAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode)).data.benefit == 'reset_elements'
+                  && request.resource.data.elementDraws == 0
+                  && request.resource.data.speciesDraws == resource.data.speciesDraws
+                  && request.resource.data.numberOfElementsDraws == resource.data.numberOfElementsDraws)
+                || (getAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode)).data.benefit == 'reset_number'
+                  && request.resource.data.numberOfElementsDraws == 0
+                  && request.resource.data.speciesDraws == resource.data.speciesDraws
+                  && request.resource.data.elementDraws == resource.data.elementDraws)
+                || (getAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode)).data.benefit == 'bonus_species'
+                  && request.resource.data.bonusSpeciesDraws == resource.data.bonusSpeciesDraws + 1
+                  && request.resource.data.bonusElementDraws == resource.data.bonusElementDraws
+                  && request.resource.data.bonusNumberDraws == resource.data.bonusNumberDraws)
+                || (getAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode)).data.benefit == 'bonus_elements'
+                  && request.resource.data.bonusElementDraws == resource.data.bonusElementDraws + 1
+                  && request.resource.data.bonusSpeciesDraws == resource.data.bonusSpeciesDraws
+                  && request.resource.data.bonusNumberDraws == resource.data.bonusNumberDraws)
+                || (getAfter(/databases/$(database)/documents/users/$(userId)/codeRedemptions/$(request.resource.data.lastRedeemedCode)).data.benefit == 'bonus_number'
+                  && request.resource.data.bonusNumberDraws == resource.data.bonusNumberDraws + 1
+                  && request.resource.data.bonusSpeciesDraws == resource.data.bonusSpeciesDraws
+                  && request.resource.data.bonusElementDraws == resource.data.bonusElementDraws)
+              )
+            )
+          );
+        allow delete: if false;
+      }
+
+      match /codeRedemptions/{codeId} {
+        allow read: if owns(userId);
+        allow create: if owns(userId)
+          && request.resource.data.keys().hasOnly(['codeId', 'benefit', 'redeemedAt'])
+          && request.resource.data.codeId == codeId
+          && request.resource.data.redeemedAt == request.time
+          && get(/databases/$(database)/documents/systemCodes/$(codeId)).data.active == true
+          && get(/databases/$(database)/documents/systemCodes/$(codeId)).data.benefit == request.resource.data.benefit
+          && getAfter(/databases/$(database)/documents/systemCodes/$(codeId)).data.totalUses
+            == get(/databases/$(database)/documents/systemCodes/$(codeId)).data.totalUses + 1
+          && get(/databases/$(database)/documents/systemCodes/$(codeId)).data.totalUses
+            < get(/databases/$(database)/documents/systemCodes/$(codeId)).data.maxUses
+          && (!('startsAt' in get(/databases/$(database)/documents/systemCodes/$(codeId)).data)
+            || get(/databases/$(database)/documents/systemCodes/$(codeId)).data.startsAt == null
+            || get(/databases/$(database)/documents/systemCodes/$(codeId)).data.startsAt <= request.time)
+          && (!('expiresAt' in get(/databases/$(database)/documents/systemCodes/$(codeId)).data)
+            || get(/databases/$(database)/documents/systemCodes/$(codeId)).data.expiresAt == null
+            || get(/databases/$(database)/documents/systemCodes/$(codeId)).data.expiresAt >= request.time)
+          && (
+            get(/databases/$(database)/documents/systemCodes/$(codeId)).data.audience == 'all'
+            || (get(/databases/$(database)/documents/systemCodes/$(codeId)).data.audience == 'founder' && isFounder())
+            || (get(/databases/$(database)/documents/systemCodes/$(codeId)).data.audience == 'users' && !isFounder())
+            || (get(/databases/$(database)/documents/systemCodes/$(codeId)).data.audience == 'selected'
+              && get(/databases/$(database)/documents/systemCodes/$(codeId)).data.allowedUserIds.hasAny([request.auth.uid]))
+          );
+        allow update, delete: if false;
+      }
+
+    match /systemCodes/{codeId} {
+      allow read: if signedIn();
+      allow create, delete: if isFounder();
+      allow update: if isFounder()
+        || (signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalUses'])
+          && request.resource.data.totalUses == resource.data.totalUses + 1
+          && request.resource.data.totalUses <= resource.data.maxUses
+          && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/codeRedemptions/$(codeId))
+          && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/codeRedemptions/$(codeId)).data.codeId == codeId);
+    }
+
+    match /systemAnnouncements/{announcementId} {
+      allow read: if signedIn();
+      allow create: if isFounder()
+        && request.resource.data.keys().hasOnly(['message', 'active', 'createdAt', 'createdBy', 'announcementType', 'startsAt', 'expiresAt'])
+        && request.resource.data.message is string
+        && request.resource.data.message.size() <= 1200
+        && request.resource.data.active == true
+        && request.resource.data.announcementType in ['message', 'event']
+        && (!('startsAt' in request.resource.data) || request.resource.data.startsAt == null || request.resource.data.startsAt is timestamp)
+        && (!('expiresAt' in request.resource.data) || request.resource.data.expiresAt == null || request.resource.data.expiresAt is timestamp)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if isFounder();
+      match /reads/{readerUid} {
+        allow read: if isFounder() || (signedIn() && request.auth.uid == readerUid);
+        allow create: if signedIn()
+          && request.auth.uid == readerUid
+          && request.resource.data.keys().hasOnly(['uid', 'readAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.readAt == request.time;
+        allow update, delete: if false;
+      }
     }
 
     match /adminAudit/{entryId} {

@@ -40,7 +40,7 @@ jobs:
       - name: Install Firebase CLI
         run: npm install --global firebase-tools
 
-      # Firestore rules can be deployed without enabling Secret Manager or
-      # deploying Cloud Functions. Gemini remains in the Cloudflare Worker.
+      # Firestore rules can be deployed on Spark without deploying Cloud Functions.
+      # Profile photos are stored as compressed Firestore data; Firebase Storage is not used.
       - name: Deploy Firestore rules only
         run: firebase deploy --only firestore:rules --project studymind-4f791 --non-interactive

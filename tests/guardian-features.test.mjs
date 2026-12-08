@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const hub = await readFile(new URL("../lib/guardian_hub.dart", import.meta.url), "utf8");
+const rules = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
+const main = await readFile(new URL("../lib/main.dart", import.meta.url), "utf8");
+
+test("Guardian draw odds and species are the agreed set", () => {
+  const odds = [...hub.matchAll(/'([^']+)':\s*(\d+)/g)].map((m) => Number(m[2]));
+  assert.deepEqual(odds.slice(0, 10), [18,16,15,12,11,10,7,5,4,2]);
+  assert.equal(odds.slice(0, 10).reduce((a,b)=>a+b,0), 100);
+  assert.match(hub, /const species = \['Dragon', 'Phénix', 'Griffon'\]/);
+  assert.match(hub, /_random\.nextInt\(100\) < 5/);
+});
+
+test("Founder identity and ordinary draw quotas are enforced by Firestore rules", () => {
+  assert.match(rules, /request\.auth\.uid == 'npOeGPmuHXQtQbkJZqcJwWz71y62'/);
+  assert.match(rules, /resource\.data\.speciesDraws < 1 \+ resource\.data\.bonusSpeciesDraws/);
+  assert.match(rules, /resource\.data\.elementDraws < 3 \+ resource\.data\.bonusElementDraws/);
+  assert.match(rules, /resource\.data\.numberOfElementsDraws < 3 \+ resource\.data\.bonusNumberDraws/);
+  assert.match(rules, /match \/guardianState\//);
+});
+
+test("Special codes are single-use per account and have server-checked limits", () => {
+  assert.match(hub, /collection\('codeRedemptions'\)\.doc\(code\)/);
+  assert.match(rules, /match \/codeRedemptions\/{codeId}/);
+  assert.match(rules, /request\.resource\.data\.totalUses == resource\.data\.totalUses \+ 1/);
+  assert.match(rules, /data\.startsAt <= request\.time/);
+  assert.match(rules, /data\.expiresAt >= request\.time/);
+});
+
+test("Guardian tab and founder command center are wired into the app", () => {
+  assert.match(main, /const GuardianHubPage\(\)/);
+  assert.match(main, /_uiText\('Gardien'\)/);
+  assert.match(hub, /class GuardianCommandCenterPage/);
+  assert.match(hub, /class KavelyntNotificationsPage/);
+});
+
+test("Founder status is checked against the Cloudflare Worker UID secret", async () => {
+  const worker = await readFile(new URL("../worker.js", import.meta.url), "utf8");
+  assert.match(worker, /env\.STUDYMIND_FOUNDER_UID/);
+  assert.match(worker, /user\.localId === founderUid/);
+  assert.match(hub, /api\/founder\/status/);
+});
+
+test("Balanced notification preferences and read receipts are protected", () => {
+  assert.match(hub, /frequency': 'balanced'/);
+  assert.match(hub, /quietHoursStart/);
+  assert.match(hub, /notificationSettings/);
+  assert.match(rules, /match \/notificationSettings\//);
+  assert.match(rules, /match \/reads\/{readerUid}/);
+});
+
+test("Founder announcements can be scheduled as messages or events", () => {
+  assert.match(hub, /announcementType/);
+  assert.match(hub, /startsAt/);
+  assert.match(hub, /expiresAt/);
+  assert.match(rules, /announcementType in \['message', 'event'\]/);
+});

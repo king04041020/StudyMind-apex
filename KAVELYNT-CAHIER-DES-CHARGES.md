@@ -153,3 +153,57 @@ L'espace communautaire est prévu pour une phase ultérieure : ne pas l'inclure 
 8. Produire la maquette et les éléments promotionnels seulement à la fin.
 
 Ne déclarer aucune fonctionnalité terminée sans test correspondant. Ne déployer aucune modification serveur en production sans vérifier les secrets et la configuration requise.
+
+## 14. Gardien évolutif et tirages
+
+Le Gardien est un compagnon issu d'un œuf, à l'apparence d'une créature fantastique, dont le rôle principal est d'accompagner l'utilisateur. Les seules espèces sont Dragon, Phénix et Griffon. Le nom de la mascotte reste indépendant de l'espèce du Gardien.
+
+Les dix éléments et leurs probabilités de tirage simple sont :
+- Feu : 18 %.
+- Eau : 16 %.
+- Glace : 15 %.
+- Foudre : 12 %.
+- Terre : 11 %.
+- Vent : 10 %.
+- Lumière : 7 %.
+- Ténèbres : 5 %.
+- Nature : 4 %.
+- Arcanique : 2 %.
+
+Le tirage du nombre d'éléments donne un élément dans 95 % des cas et deux éléments dans 5 % des cas. Lors d'un double élément, les deux éléments doivent être distincts. La pondération exacte des paires doubles reste à définir ; jusqu'à validation, les deux éléments sont tirés sans remise selon les poids individuels ci-dessus.
+
+Quotas indépendants pour les comptes standards :
+- 1 tirage d'espèce.
+- 3 tirages du nombre d'éléments.
+- 3 tirages d'éléments.
+
+Le fondateur bénéficie de tirages illimités dans ces trois catégories. Les compteurs doivent être indépendants, persistants et protégés contre les modifications directes non autorisées. Le tirage initial du Gardien à l'inscription compte comme le tirage d'espèce de l'utilisateur standard.
+
+Réinitialisation : `never_unless_admin`. Aucun renouvellement automatique. Seul un code spécial créé par le fondateur peut réinitialiser un ou plusieurs compteurs.
+
+Le Gardien doit ensuite pouvoir progresser : niveau, XP, rang, stades d'évolution, compétences, personnalité, mémoire des interactions et pouvoirs spéciaux déblocables. Il reste un compagnon et ne doit pas être réduit à un objet de combat.
+
+## 15. Codes spéciaux et Centre de commandement
+
+Le profil comporte une entrée « Codes spéciaux ». Un code est créé et administré exclusivement par le fondateur. Il peut accorder notamment :
+- La réinitialisation de tous les tirages ou d'une catégorie précise.
+- Des tirages bonus.
+- Un avantage temporaire ou une récompense d'événement.
+
+Chaque code possède un identifiant, un avantage, une date de début facultative, une date d'expiration facultative, un nombre maximal d'utilisations, une audience autorisée et une limite d'utilisation par compte. Un même compte ne peut pas réclamer deux fois le même code. Le serveur doit contrôler l'activité, les dates, l'audience, le plafond global et l'historique avant d'appliquer l'avantage.
+
+Le Centre de commandement est réservé au fondateur et protégé côté serveur. Il permet de créer, programmer, activer/désactiver et consulter les codes, publier des annonces et événements globaux, gérer leur calendrier et consulter l'historique ainsi que les statistiques de réception et de lecture. Aucun rôle d'administrateur secondaire ou de cofondateur n'est ajouté.
+
+## 16. Notifications — fréquence équilibrée
+
+Fréquence choisie : `balanced`. Les notifications doivent être liées à l'activité réelle de l'utilisateur, utiles et non répétitives. Elles cessent lorsqu'une tâche est terminée ou qu'un objectif est atteint. L'utilisateur peut choisir les catégories de notifications et ses heures de silence.
+
+Prévoir une boîte de réception dans l'application, les notifications locales et les notifications push lorsque la configuration Firebase correspondante est disponible. Les annonces du Centre de commandement doivent apparaître dans la boîte de réception et leur lecture doit pouvoir être mesurée.
+
+## 17. Synchronisation Android et Web
+
+L'APK Android et le site Web sont deux interfaces du même compte KAVELYNT, jamais deux profils indépendants. Ils utilisent la même authentification Firebase, les mêmes données cloud et les mêmes règles métier.
+
+Le pseudo, la photo, le rang, les PR, le Gardien, ses éléments, son niveau, ses compétences, les tirages, les quêtes, les cours, les fiches, les exercices, les conversations IA, les codes et les historiques doivent être identiques sur les deux plateformes. Une modification effectuée sur le Web doit apparaître sur Android, et inversement, sans action manuelle de transfert. Les changements hors ligne sont mis en attente puis synchronisés au retour du réseau, sans écraser les modifications concurrentes.
+
+La recette finale doit vérifier au minimum : modification du rang sur Android puis lecture sur le Web ; évolution du Gardien sur le Web puis lecture sur Android ; création et validation d'un code sur une plateforme puis vérification sur l'autre. La synchronisation n'est pas déclarée validée avant ces tests croisés.
