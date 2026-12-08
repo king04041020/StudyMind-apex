@@ -93,3 +93,21 @@ test("The selected language translates main screens and Guardian screens through
   assert.doesNotMatch(hub, /\bconst Text\(/);
   assert.match(worker, /strings\.slice\(0, 400\)/);
 });
+
+
+test("Founder course tree exposes add actions without misleading quota counters", () => {
+  assert.match(main, /isFounder: _isFounder,[\s\S]{0,80}courses: _courses/);
+  assert.match(main, /if \(widget\.isFounder \|\| course\.chapters\.length < 5\)/);
+  assert.match(main, /if \(widget\.isFounder \|\| chapter\.subPoints\.length < 7\)/);
+  assert.match(main, /widget\.isFounder \? const KText\('Illimité'\)/);
+  assert.match(main, /widget\.isFounder\s*\? 'Sous-points/);
+});
+
+test("Dynamic interface strings are translated without generic bullet matching taking priority", () => {
+  const generic = appText.indexOf("RegExp(r'^(.+) • (.+)$')");
+  assert.ok(generic > appText.indexOf("RegExp(r'^QUÊTE SECRÈTE • (.*)$')"));
+  assert.match(appText, /ValueListenableBuilder<int>/);
+  assert.match(appText, /RegExp\(r'\^Sous-points/);
+  assert.match(main, /setKavelyntUiTranslations\(map\)/);
+  assert.match(main, /cacheComplete = _uiTranslationCatalog\.every/);
+});
