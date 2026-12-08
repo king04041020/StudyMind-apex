@@ -287,6 +287,11 @@ const List<String> _uiTranslationCatalog = [
   "Tirage du Gardien effectué.",
   "Nombre d’éléments tiré.",
   "Tirage élémentaire effectué.",
+  "Illimité",
+  "Chapitres : {count}",
+  "Chapitres ({count}/5)",
+  "Sous-points {points} • Fiches {sheets} • Exercices {exercises} • PDF {pdf}",
+  "Fiches {sheets} • Photos {photos}",
 ];
 String _uiText(String value) => translateKavelyntUi(value);
 
@@ -729,6 +734,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
                       onOpenQuests: () => _changeTab(2),
                     ),
                     _CoursesPage(
+                      isFounder: _isFounder,
                       courses: _courses,
                       onAdd: _addCourse,
                       onExercise: _openExercise,
@@ -1766,11 +1772,12 @@ int _previousThreshold(int points) {
 
 class _CoursesPage extends StatefulWidget {
   const _CoursesPage({
-    required this.courses, required this.onAdd, required this.onExercise,
+    required this.isFounder, required this.courses, required this.onAdd, required this.onExercise,
     required this.onImport, required this.onTakePhoto, required this.onWorksheet,
     required this.onSummary, required this.onSecretQuest,
     required this.onDeleteCourses, required this.onAddChapter, required this.onAddSubPoint, required this.onToggleChapterComplete, required this.onToggleSubPointComplete, required this.onArchive,
   });
+  final bool isFounder;
   final List<Course> courses;
   final VoidCallback onAdd;
   final void Function(Course) onExercise;
@@ -1851,34 +1858,36 @@ class _CoursesPageState extends State<_CoursesPage> {
             ),
             ExpansionTile(
               tilePadding: const EdgeInsets.symmetric(horizontal: 8),
-              title: KText('Chapitres (${course.chapters.length}/5)', style: const TextStyle(fontWeight: FontWeight.bold)),
+              title: KText(widget.isFounder ? 'Chapitres : ${course.chapters.length}' : 'Chapitres (${course.chapters.length}/5)', style: const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: const KText('Développe cette matière en chapitres et sous-points'),
               children: [
-                if (course.chapters.length < 5)
+                if (widget.isFounder || course.chapters.length < 5)
                   ListTile(leading: const Icon(Icons.add_circle_outline, color: systemBlue),
                     title: const KText('Ajouter un chapitre'),
-                    trailing: KText('${5-course.chapters.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                    trailing: widget.isFounder ? const KText('Illimité') : KText('${5-course.chapters.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
                     onTap: () => widget.onAddChapter(course)),
                 ...course.chapters.map((chapter) => ExpansionTile(
                   tilePadding: const EdgeInsets.only(left: 16, right: 8),
                   leading: _ProgressTreeIcon(icon: Icons.call_split_rounded, progress: chapter.progress),
                   title: KText(chapter.name),
-                  subtitle: KText('Sous-points ${chapter.subPoints.length}/7 • Fiches ${chapter.revisionSheetsCreated}/3 • Exercices ${chapter.exerciseGenerations}/3 • PDF ${chapter.pdfDownloads}/3'),
+                  subtitle: KText(widget.isFounder
+                      ? 'Sous-points ${chapter.subPoints.length} • Fiches ${chapter.revisionSheetsCreated} • Exercices ${chapter.exerciseGenerations} • PDF ${chapter.pdfDownloads}'
+                      : 'Sous-points ${chapter.subPoints.length}/7 • Fiches ${chapter.revisionSheetsCreated}/3 • Exercices ${chapter.exerciseGenerations}/3 • PDF ${chapter.pdfDownloads}/3'),
                   children: [
                     ListTile(
                       leading: Icon(chapter.completed ? Icons.check_circle : Icons.radio_button_unchecked, color: systemBlue),
                       title: KText(chapter.completed ? 'Marquer le chapitre comme non terminé' : 'Marquer le chapitre comme terminé'),
                       onTap: () => widget.onToggleChapterComplete(course, chapter),
                     ),
-                    if (chapter.subPoints.length < 7)
+                    if (widget.isFounder || chapter.subPoints.length < 7)
                       ListTile(leading: const Icon(Icons.add, color: systemBlue),
                         title: const KText('Ajouter un sous-point'),
-                        trailing: KText('${7-chapter.subPoints.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                        trailing: widget.isFounder ? const KText('Illimité') : KText('${7-chapter.subPoints.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
                         onTap: () => widget.onAddSubPoint(course, chapter)),
                     ...chapter.subPoints.map((point) => ListTile(
                       leading: _ProgressTreeIcon(icon: Icons.eco_outlined, progress: point.completed ? 1.0 : 0.0),
                       title: KText(point.name),
-                      subtitle: KText('Fiches ${point.revisionSheetsCreated}/2 • Photos ${point.photoUrls.length}'),
+                      subtitle: KText(widget.isFounder ? 'Fiches ${point.revisionSheetsCreated} • Photos ${point.photoUrls.length}' : 'Fiches ${point.revisionSheetsCreated}/2 • Photos ${point.photoUrls.length}'),
                       trailing: Icon(point.completed ? Icons.check_circle : Icons.circle_outlined, color: point.completed ? Colors.green : Colors.white54),
                       onTap: () => widget.onToggleSubPointComplete(course, chapter, point),
                     )),
