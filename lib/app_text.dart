@@ -1,0 +1,112 @@
+import 'package:flutter/material.dart';
+
+/// Shared live UI dictionary. The selected language is applied to every
+/// visible application label, including screens outside main.dart.
+Map<String, String> kavelyntUiTranslations = {};
+
+String _replaceTemplate(String source, String template, Map<String, String> values) {
+  var translated = kavelyntUiTranslations[template];
+  if (translated == null) return source;
+  values.forEach((key, value) { translated = translated!.replaceAll('{$key}', value); });
+  return translated!;
+}
+
+String translateKavelyntUi(String value) {
+  final direct = kavelyntUiTranslations[value];
+  if (direct != null) return direct;
+
+  Match? match = RegExp(r'^(\d+) XP$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, '{points} XP', {'points': match.group(1)!});
+  match = RegExp(r'^(\d+) points de réussite$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, '{points} points de réussite', {'points': match.group(1)!});
+  match = RegExp(r'^CHASSEUR DE RANG (.+)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'CHASSEUR DE RANG {rank}', {'rank': match.group(1)!});
+  match = RegExp(r'^Rang (.+)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Rang {rank}', {'rank': match.group(1)!});
+  match = RegExp(r'^(.+) • (.+)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, '{assistantName} • {assistantStyle}', {'assistantName': match.group(1)!, 'assistantStyle': match.group(2)!});
+  match = RegExp(r'^(\d+) questions$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, '{count} questions', {'count': match.group(1)!});
+  match = RegExp(r'^Générations cette semaine : (\d+) / 3$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Générations cette semaine : {count} / 3', {'count': match.group(1)!});
+  match = RegExp(r'^(.+) : \+(\d+) PR$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, '{label} : +{points} PR', {'label': translateKavelyntUi(match.group(1)!), 'points': match.group(2)!});
+  match = RegExp(r'^Mascotte : (.+)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Mascotte : {mascot}', {'mascot': match.group(1)!});
+  match = RegExp(r'^Mascotte modifiée : (.+)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Mascotte modifiée : {mascot}', {'mascot': match.group(1)!});
+  match = RegExp(r'^Ton Gardien est le (.+)\.$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Ton Gardien est le {guardian}.', {'guardian': match.group(1)!});
+  match = RegExp(r'^Page (\d+) ajoutée$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Page {count} ajoutée', {'count': match.group(1)!});
+  match = RegExp(r'^(.+) : prévu dans une prochaine version\.$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, '{feature} : prévu dans une prochaine version.', {'feature': match.group(1)!});
+  match = RegExp(r'^Matière « (.+) » créée et enregistrée\.$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Matière « {name} » créée et enregistrée.', {'name': match.group(1)!});
+  match = RegExp(r'^Affinité : (\d+) élément\(s\)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Affinité : {count} élément(s)', {'count': match.group(1)!});
+  match = RegExp(r'^Tirages : (.*)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Tirages : {count}', {'count': match.group(1)!});
+  match = RegExp(r'^Début : (.*)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Début : {date}', {'date': match.group(1)!});
+  match = RegExp(r'^Fin : (.*)$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, 'Fin : {date}', {'date': match.group(1)!});
+  match = RegExp(r'^(\d+) compte\(s\) ont ouvert cette annonce$').firstMatch(value);
+  if (match != null) return _replaceTemplate(value, '{count} compte(s) ont ouvert cette annonce', {'count': match.group(1)!});
+  return value;
+}
+
+/// Text widget that resolves its text at build time, so a language change
+/// refreshes labels on already-open routes and dialogs too.
+class KavelyntText extends StatelessWidget {
+  const KavelyntText(
+    this.data, {
+    super.key,
+    this.style,
+    this.strutStyle,
+    this.textAlign,
+    this.textDirection,
+    this.locale,
+    this.softWrap,
+    this.overflow,
+    this.maxLines,
+    this.semanticsLabel,
+    this.textWidthBasis,
+    this.textHeightBehavior,
+    this.selectionColor,
+    this.textScaler,
+  });
+
+  final String data;
+  final TextStyle? style;
+  final StrutStyle? strutStyle;
+  final TextAlign? textAlign;
+  final TextDirection? textDirection;
+  final Locale? locale;
+  final bool? softWrap;
+  final TextOverflow? overflow;
+  final int? maxLines;
+  final String? semanticsLabel;
+  final TextWidthBasis? textWidthBasis;
+  final TextHeightBehavior? textHeightBehavior;
+  final Color? selectionColor;
+  final TextScaler? textScaler;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    translateKavelyntUi(data),
+    style: style,
+    strutStyle: strutStyle,
+    textAlign: textAlign,
+    textDirection: textDirection,
+    locale: locale,
+    softWrap: softWrap,
+    overflow: overflow,
+    maxLines: maxLines,
+    semanticsLabel: semanticsLabel,
+    textWidthBasis: textWidthBasis,
+    textHeightBehavior: textHeightBehavior,
+    selectionColor: selectionColor,
+    textScaler: textScaler,
+  );
+}
