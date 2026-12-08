@@ -5,6 +5,8 @@ import { readFile } from "node:fs/promises";
 const hub = await readFile(new URL("../lib/guardian_hub.dart", import.meta.url), "utf8");
 const rules = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
 const main = await readFile(new URL("../lib/main.dart", import.meta.url), "utf8");
+const appText = await readFile(new URL("../lib/app_text.dart", import.meta.url), "utf8");
+const worker = await readFile(new URL("../worker.js", import.meta.url), "utf8");
 
 test("Guardian draw odds and species are the agreed set", () => {
   const odds = [...hub.matchAll(/'([^']+)':\s*(\d+)/g)].map((m) => Number(m[2]));
@@ -37,11 +39,11 @@ test("Guardian tab and founder command center are wired into the app", () => {
   assert.match(hub, /class KavelyntNotificationsPage/);
 });
 
-test("Founder status is checked against the Cloudflare Worker UID secret", async () => {
-  const worker = await readFile(new URL("../worker.js", import.meta.url), "utf8");
+test("Founder status is checked against the Cloudflare Worker UID secret", () => {
   assert.match(worker, /env\.STUDYMIND_FOUNDER_UID/);
   assert.match(worker, /user\.localId === founderUid/);
   assert.match(hub, /api\/founder\/status/);
+  assert.match(worker, /!isFounder && env\.CHAT_USER_LIMITER/);
 });
 
 test("Balanced notification preferences and read receipts are protected", () => {
@@ -57,4 +59,55 @@ test("Founder announcements can be scheduled as messages or events", () => {
   assert.match(hub, /startsAt/);
   assert.match(hub, /expiresAt/);
   assert.match(rules, /announcementType in \['message', 'event'\]/);
+});
+
+
+test("User-scoped Guardian and notification paths are actually nested under users/{userId}", () => {
+  const usersStart = rules.indexOf("match /users/{userId}");
+  const systemCodesStart = rules.indexOf("match /systemCodes/{codeId}");
+  assert.ok(usersStart >= 0 && systemCodesStart > usersStart);
+  const userRules = rules.slice(usersStart, systemCodesStart);
+  assert.match(userRules, /match \/guardianState\/{stateId}/);
+  assert.match(userRules, /match \/notificationSettings\/{settingsId}/);
+  assert.match(userRules, /match \/codeRedemptions\/{codeId}/);
+  assert.doesNotMatch(rules.slice(systemCodesStart), /match \/guardianState\//);
+});
+
+test("Founder gets account-specific unlimited app and Guardian quotas", () => {
+  assert.match(main, /bool get _isFounder => FirebaseAuth\.instance\.currentUser\?\.uid == _kavelyntFounderUid/);
+  assert.match(main, /if \(!_isFounder && _questGenerationsThisWeek >= 3\)/);
+  assert.match(main, /if \(!_isFounder && course\.chapters\.length >= 5\)/);
+  assert.match(main, /if \(!_isFounder && chapter\.subPoints\.length >= 7\)/);
+  assert.match(hub, /_isFounder = FirebaseAuth\.instance\.currentUser\?\.uid == _founderUid/);
+  assert.match(hub, /_isFounder \? 'Illimités'/);
+});
+
+test("The selected language translates main screens and Guardian screens through one shared dictionary", () => {
+  assert.match(main, /import 'app_text\.dart'/);
+  assert.match(main, /setKavelyntUiTranslations\(map\)/);
+  assert.match(main, /cacheComplete = _uiTranslationCatalog\.every/);
+  assert.match(appText, /ValueListenableBuilder<int>/);
+  assert.match(appText, /kavelyntUiTranslationRevision\.value\+\+/);
+  assert.match(appText, /class KavelyntText extends StatelessWidget/);
+  assert.match(hub, /KavelyntText\('GARDIEN'/);
+  assert.doesNotMatch(hub, /\bconst Text\(/);
+  assert.match(worker, /strings\.slice\(0, 400\)/);
+});
+
+
+test("Founder course tree exposes add actions without misleading quota counters", () => {
+  assert.match(main, /isFounder: _isFounder,[\s\S]{0,80}courses: _courses/);
+  assert.match(main, /if \(widget\.isFounder \|\| course\.chapters\.length < 5\)/);
+  assert.match(main, /if \(widget\.isFounder \|\| chapter\.subPoints\.length < 7\)/);
+  assert.match(main, /widget\.isFounder \? const KText\('Illimité'\)/);
+  assert.match(main, /widget\.isFounder\s*\? 'Sous-points/);
+});
+
+test("Dynamic interface strings are translated without generic bullet matching taking priority", () => {
+  const generic = appText.indexOf("RegExp(r'^(.+) • (.+)$')");
+  assert.ok(generic > appText.indexOf("RegExp(r'^QUÊTE SECRÈTE • (.*)$')"));
+  assert.match(appText, /ValueListenableBuilder<int>/);
+  assert.match(appText, /RegExp\(r'\^Sous-points/);
+  assert.match(main, /setKavelyntUiTranslations\(map\)/);
+  assert.match(main, /cacheComplete = _uiTranslationCatalog\.every/);
 });
