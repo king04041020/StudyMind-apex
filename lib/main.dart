@@ -2607,6 +2607,124 @@ class _ExercisePageState extends State<ExercisePage> {
 }
 
 
+class WorksheetSubmissionPage extends StatefulWidget {
+  const WorksheetSubmissionPage({super.key, required this.course, required this.answerKey, required this.language});
+  final Course course;
+  final String answerKey;
+  final String language;
+
+  @override
+  State<WorksheetSubmissionPage> createState() => _WorksheetSubmissionPageState();
+}
+
+class _WorksheetSubmissionPageState extends State<WorksheetSubmissionPage> {
+  final List<XFile> _photos = [];
+  bool _busy = false;
+  String _feedback = '';
+
+  Future<void> _pickPhotos() async {
+    try {
+      final selected = await ImagePicker().pickMultiImage(imageQuality: 72, maxWidth: 1800);
+      if (!mounted || selected.isEmpty) return;
+      if (selected.length + _photos.length > 8) {
+        setState(() => _feedback = 'Tu peux envoyer jusqu’à 8 photos par correction.');
+        return;
+      }
+      setState(() {
+        _photos.addAll(selected);
+        _feedback = '';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _feedback = 'Sélection impossible : $error');
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_busy || _photos.isEmpty) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      setState(() => _feedback = 'Connecte-toi pour envoyer tes réponses.');
+      return;
+    }
+    setState(() { _busy = true; _feedback = 'KING lit tes pages et corrige tes réponses…'; });
+    try {
+      final token = await user.getIdToken(true);
+      final images = <Map<String, String>>[];
+      for (var i = 0; i < _photos.length; i++) {
+        final file = _photos[i];
+        final bytes = await file.readAsBytes();
+        if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) {
+          throw Exception('La photo ${i + 1} dépasse 5 Mo. Réduis sa taille puis réessaie.');
+        }
+        images.add({'mimeType': file.mimeType ?? 'image/jpeg', 'data': base64Encode(bytes)});
+      }
+      final response = await http.post(
+        Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate'),
+        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
+        body: jsonEncode({
+          'task': 'correction',
+          'course': widget.course.name,
+          'text': widget.course.content,
+          'language': widget.language,
+          'answer': 'CORRIGÉ DE RÉFÉRENCE PRIVÉ :\\n${widget.answerKey}\\n\\nL’élève a répondu sur les images jointes. Corrige chaque question en comparant aux réponses attendues. Signale toute partie illisible.',
+          'images': images,
+        }),
+      ).timeout(const Duration(seconds: 150));
+      Map<String, dynamic> data;
+      try {
+        final decoded = jsonDecode(response.body);
+        data = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+      } catch (_) {
+        throw Exception('Réponse IA illisible (HTTP ${response.statusCode}).');
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception(data['error']?.toString() ?? 'Correction impossible (HTTP ${response.statusCode}).');
+      }
+      final result = data['content']?.toString().trim() ?? '';
+      if (result.isEmpty) throw Exception('Aucune correction n’a été renvoyée.');
+      if (mounted) setState(() => _feedback = result);
+    } catch (error) {
+      if (mounted) setState(() => _feedback = 'Correction non terminée : ${error.toString().replaceFirst('Exception: ', '')}');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const KText('CORRIGER MA FEUILLE')),
+    body: ListView(padding: const EdgeInsets.all(18), children: [
+      KText(widget.course.name, style: const TextStyle(color: systemBlue, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 10),
+      const KText('Photographie les pages de ton questionnaire après avoir répondu. Place chaque page bien à plat, avec une bonne lumière et toutes les réponses visibles.'),
+      const SizedBox(height: 14),
+      OutlinedButton.icon(onPressed: _busy ? null : _pickPhotos, icon: const Icon(Icons.add_a_photo_outlined), label: const KText('Ajouter les photos de mes réponses')),
+      const SizedBox(height: 8),
+      if (_photos.isNotEmpty) ...[
+        KText('${_photos.length} page(s) sélectionnée(s)'),
+        ..._photos.asMap().entries.map((entry) => ListTile(
+          leading: const Icon(Icons.image_outlined),
+          title: Text(entry.value.name),
+          trailing: IconButton(
+            icon: const Icon(Icons.close),
+            onPressed: _busy ? null : () => setState(() => _photos.removeAt(entry.key)),
+          ),
+        )),
+        FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.auto_awesome), label: const KText('Envoyer à KING pour correction')),
+      ],
+      if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
+      if (_feedback.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: panelBlue, borderRadius: BorderRadius.circular(14), border: Border.all(color: systemBlue.withOpacity(.5))),
+          child: SelectableText(_feedback, style: const TextStyle(height: 1.45)),
+        ),
+      ],
+    ]),
+  );
+}
+
 class _QuestsPage extends StatelessWidget {
   const _QuestsPage({
     required this.dailyDone, required this.quests, required this.completedQuestIds,
