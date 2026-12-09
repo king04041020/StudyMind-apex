@@ -134,12 +134,31 @@ jobs:
           test -n "$CONTENT"
           echo "PHOTO_EXTRACTION_OK: image route returned extracted content."
 
+      - name: Test KAVELYNT MEMORY flashcard generation
+        env:
+          FIREBASE_ID_TOKEN: ${{ steps.auth.outputs.id_token }}
+        run: |
+          set -euo pipefail
+          BODY="$(jq -n '{task:"flashcards",course:"Test de sciences",difficulty:"Moyen",questionCount:10,text:"La photosynthèse utilise la lumière, l’eau et le dioxyde de carbone pour produire des sucres et libérer de l’oxygène. La chlorophylle capte l’énergie lumineuse. Les feuilles contiennent des cellules qui réalisent ce processus."}')"
+          HTTP_CODE="$(curl --silent --show-error --max-time 100 -o /tmp/worker-flashcards.json -w '%{http_code}' \
+            -H 'Content-Type: application/json' -H "Authorization: Bearer $FIREBASE_ID_TOKEN" \
+            -d "$BODY" 'https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate')"
+          RESPONSE="$(cat /tmp/worker-flashcards.json)"
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Flashcard generation returned HTTP $HTTP_CODE:"
+            jq . <<< "$RESPONSE"
+            exit 1
+          fi
+          CONTENT="$(jq -r '.content // empty' <<< "$RESPONSE")"
+          printf '%s' "$CONTENT" | jq -e '(if type == "string" then fromjson else . end) | (.cards | type == "array" and length >= 5) and ([.cards[] | select(.front and .back)] | length >= 5)' >/dev/null
+          echo "FLASHCARDS_OK: structured question/answer cards generated."
+
       - name: Test AI quest generation
         env:
           FIREBASE_ID_TOKEN: ${{ steps.auth.outputs.id_token }}
         run: |
           set -euo pipefail
-          BODY="$(jq -n '{task:"quests",course:"Toutes les matières",difficulty:"Moyen",text:"MATIÈRE: Sciences. La photosynthèse utilise la lumière, l’eau et le dioxyde de carbone pour produire des sucres et libérer de l’oxygène. MATIÈRE: Français. Le nom désigne une personne, un animal, une chose ou une idée."}')"
+          BODY="$(jq -n '{task:"quests",course:"Toutes les matières",courseNames:["Sciences","Français"],difficulty:"Moyen",text:"MATIÈRE: Sciences. La photosynthèse utilise la lumière, l’eau et le dioxyde de carbone pour produire des sucres et libérer de l’oxygène. MATIÈRE: Français. Le nom désigne une personne, un animal, une chose ou une idée."}')"
           RESPONSE="$(curl --fail-with-body --silent --show-error --max-time 100 \
             -H 'Content-Type: application/json' -H "Authorization: Bearer $FIREBASE_ID_TOKEN" \
             -d "$BODY" 'https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate')"
