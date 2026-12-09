@@ -792,6 +792,9 @@ class _KavelyntAppState extends State<KavelyntApp> {
                       onAddSubPoint: _addSubPoint,
                       onToggleChapterComplete: _toggleChapterComplete,
                       onToggleSubPointComplete: _toggleSubPointComplete,
+                      onNodeRevision: _showNodeRevision,
+                      onNodeExercise: _openNodeExercise,
+                      onNodeWorksheet: _generateNodeWorksheet,
                       onArchive: () => _navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => const StudyArtifactArchivePage())),
                     ),
                     _QuestsPage(
@@ -1305,6 +1308,46 @@ class _KavelyntAppState extends State<KavelyntApp> {
     }
   }
 
+  Future<Map<String, String>> _generateWorksheetData({required Course course, required String difficulty, required int questionCount}) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw Exception('Connecte-toi à ton compte Firebase.');
+    if (course.content.trim().length < 20) throw Exception('Ajoute le contenu du chapitre avant de créer une feuille PDF.');
+    final token = await user.getIdToken(true);
+    final response = await http.post(
+      Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate'),
+      headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
+      body: jsonEncode({'task': 'worksheet', 'course': course.name, 'text': course.content, 'difficulty': difficulty, 'questionCount': questionCount, 'language': _language}),
+    ).timeout(const Duration(seconds: 120));
+    Map<String, dynamic> data;
+    try {
+      final decoded = jsonDecode(response.body);
+      data = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+    } catch (_) {
+      throw Exception('Réponse IA illisible (HTTP ${response.statusCode}).');
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(data['error']?.toString() ?? 'Service IA indisponible (HTTP ${response.statusCode}).');
+    }
+    final questions = data['content']?.toString().trim() ?? '';
+    final answerKey = data['answerKey']?.toString().trim() ?? '';
+    if (questions.length < 30 || answerKey.length < 10) {
+      throw Exception('Les questions et le corrigé n’ont pas été séparés correctement. Réessaie.');
+    }
+    return {'content': questions, 'answerKey': answerKey};
+  }
+
+  Future<String> _saveWorksheetAnswerKey(Course course, String answerKey) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw Exception('Connexion requise pour enregistrer le corrigé privé.');
+    final id = 'worksheet-${DateTime.now().microsecondsSinceEpoch}';
+    await FirebaseFirestore.instance.collection('users').doc(user.uid).collection('worksheetAnswerKeys').doc(id).set({
+      'course': course.name,
+      'answerKey': answerKey,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return id;
+  }
+
   Future<void> _generateExerciseWorksheet(Course course) async {
     if (course.content.trim().length < 20) {
       _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('Ajoute le contenu du cours avant de créer une feuille d’exercices.')));
@@ -1340,7 +1383,9 @@ class _KavelyntAppState extends State<KavelyntApp> {
     if (options != true) return;
     showDialog(context: _navigatorKey.currentContext!, barrierDismissible: false, builder: (_) => const AlertDialog(content: Row(children: [CircularProgressIndicator(), SizedBox(width: 14), Expanded(child: KText('KING prépare ta feuille d’exercices…'))])));
     try {
-      final content = await _generateStudyContent(task: 'worksheet', course: course, difficulty: difficulty, questionCount: questionCount);
+      final worksheet = await _generateWorksheetData(course: course, difficulty: difficulty, questionCount: questionCount);
+      final content = worksheet['content']!;
+      final answerKeyId = await _saveWorksheetAnswerKey(course, worksheet['answerKey']!);
       try { await _saveStudyArtifact('worksheet', course, content); } catch (e) { debugPrint('Worksheet archive failed: $e'); }
       if (!mounted) return;
       _navigatorKey.currentState?.pop();
@@ -1362,6 +1407,14 @@ class _KavelyntAppState extends State<KavelyntApp> {
             title: const KText('Ta feuille PDF est prête'),
             content: KText('$questionCount questions • $difficulty\nTu peux enregistrer le PDF sur ton appareil ou l’imprimer.'),
             actions: [
+              TextButton(onPressed: () {
+                Navigator.pop(ctx);
+                _navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => WorksheetSubmissionPage(
+                  course: course,
+                  answerKey: worksheet['answerKey']!,
+                  language: _language,
+                )));
+              }, child: const KText('Corriger mes réponses en photos')),
               TextButton(onPressed: () async {
                 try {
                   await FileSaver.instance.saveAs(name: 'Kavelynt-$safeName', bytes: bytes, ext: 'pdf', mimeType: MimeType.pdf);
@@ -1521,6 +1574,37 @@ class _KavelyntAppState extends State<KavelyntApp> {
       _messengerKey.currentState!.showSnackBar(SnackBar(content: KText('Création de fiche impossible : $error')));
     }
   }
+  Course _makeNodeCourse(Course parent, String nodeName, String content) => Course(
+    name: '${parent.name} • $nodeName',
+    detail: 'Contenu ciblé : $nodeName',
+    icon: parent.icon,
+    content: content.trim(),
+  );
+
+  void _showNodeRevision(Course parent, String nodeName, String content) {
+    if (content.trim().length < 20) {
+      _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('Ajoute le contenu de ce chapitre ou sous-point avant de générer sa fiche.')));
+      return;
+    }
+    _showSummary(_makeNodeCourse(parent, nodeName, content));
+  }
+
+  void _openNodeExercise(Course parent, String nodeName, String content) {
+    if (content.trim().length < 20) {
+      _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('Ajoute le contenu de ce chapitre ou sous-point avant de générer un exercice.')));
+      return;
+    }
+    _openExercise(_makeNodeCourse(parent, nodeName, content));
+  }
+
+  void _generateNodeWorksheet(Course parent, String nodeName, String content) {
+    if (content.trim().length < 20) {
+      _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('Ajoute le contenu de ce chapitre ou sous-point avant de créer un PDF.')));
+      return;
+    }
+    _generateExerciseWorksheet(_makeNodeCourse(parent, nodeName, content));
+  }
+
   void _openExercise(Course course) {
     final exerciseId = course.name;
     Navigator.push(
@@ -1857,7 +1941,8 @@ class _CoursesPage extends StatefulWidget {
     required this.isFounder, required this.courses, required this.onAdd, required this.onExercise,
     required this.onImport, required this.onTakePhoto, required this.onWorksheet,
     required this.onSummary, required this.onFlashcards, required this.isPremium, required this.onSecretQuest,
-    required this.onDeleteCourses, required this.onAddChapter, required this.onAddSubPoint, required this.onToggleChapterComplete, required this.onToggleSubPointComplete, required this.onArchive,
+    required this.onDeleteCourses, required this.onAddChapter, required this.onAddSubPoint, required this.onToggleChapterComplete, required this.onToggleSubPointComplete,
+    required this.onNodeRevision, required this.onNodeExercise, required this.onNodeWorksheet, required this.onArchive,
   });
   final bool isFounder;
   final List<Course> courses;
@@ -1875,6 +1960,9 @@ class _CoursesPage extends StatefulWidget {
   final void Function(Course, StudyChapter) onAddSubPoint;
   final void Function(Course, StudyChapter) onToggleChapterComplete;
   final void Function(Course, StudyChapter, StudySubPoint) onToggleSubPointComplete;
+  final void Function(Course, String, String) onNodeRevision;
+  final void Function(Course, String, String) onNodeExercise;
+  final void Function(Course, String, String) onNodeWorksheet;
   final VoidCallback onArchive;
   @override
   State<_CoursesPage> createState() => _CoursesPageState();
@@ -1969,13 +2057,25 @@ class _CoursesPageState extends State<_CoursesPage> {
                         title: const KText('Ajouter un sous-point'),
                         trailing: widget.isFounder ? const KText('Illimité') : KText('${7-chapter.subPoints.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
                         onTap: () => widget.onAddSubPoint(course, chapter)),
-                    ...chapter.subPoints.map((point) => ListTile(
-                      leading: _ProgressTreeIcon(icon: Icons.eco_outlined, progress: point.completed ? 1.0 : 0.0),
-                      title: KText(point.name),
-                      subtitle: KText(widget.isFounder ? 'Fiches ${point.revisionSheetsCreated} • Photos ${point.photoUrls.length}' : 'Fiches ${point.revisionSheetsCreated}/2 • Photos ${point.photoUrls.length}'),
-                      trailing: Icon(point.completed ? Icons.check_circle : Icons.circle_outlined, color: point.completed ? Colors.green : Colors.white54),
-                      onTap: () => widget.onToggleSubPointComplete(course, chapter, point),
-                    )),
+                    Wrap(spacing: 4, children: [
+                      TextButton.icon(onPressed: () => widget.onNodeRevision(course, chapter.name, [chapter.content, ...chapter.subPoints.map((p) => '${p.name}\\n${p.content}')].where((s) => s.trim().isNotEmpty).join('\\n\\n')), icon: const Icon(Icons.menu_book_outlined), label: const KText('Fiche du chapitre')),
+                      TextButton.icon(onPressed: () => widget.onNodeExercise(course, chapter.name, [chapter.content, ...chapter.subPoints.map((p) => '${p.name}\\n${p.content}')].where((s) => s.trim().isNotEmpty).join('\\n\\n')), icon: const Icon(Icons.quiz_outlined), label: const KText('Exercice du chapitre')),
+                      TextButton.icon(onPressed: () => widget.onNodeWorksheet(course, chapter.name, [chapter.content, ...chapter.subPoints.map((p) => '${p.name}\\n${p.content}')].where((s) => s.trim().isNotEmpty).join('\\n\\n')), icon: const Icon(Icons.picture_as_pdf_outlined), label: const KText('PDF du chapitre')),
+                    ]),
+                    ...chapter.subPoints.map((point) => Column(children: [
+                      ListTile(
+                        leading: _ProgressTreeIcon(icon: Icons.eco_outlined, progress: point.completed ? 1.0 : 0.0),
+                        title: KText(point.name),
+                        subtitle: KText(widget.isFounder ? 'Fiches ${point.revisionSheetsCreated} • Photos ${point.photoUrls.length}' : 'Fiches ${point.revisionSheetsCreated}/2 • Photos ${point.photoUrls.length}'),
+                        trailing: Icon(point.completed ? Icons.check_circle : Icons.circle_outlined, color: point.completed ? Colors.green : Colors.white54),
+                        onTap: () => widget.onToggleSubPointComplete(course, chapter, point),
+                      ),
+                      Wrap(spacing: 4, children: [
+                        TextButton.icon(onPressed: () => widget.onNodeRevision(course, point.name, point.content), icon: const Icon(Icons.menu_book_outlined), label: const KText('Fiche')),
+                        TextButton.icon(onPressed: () => widget.onNodeExercise(course, point.name, point.content), icon: const Icon(Icons.quiz_outlined), label: const KText('Exercice')),
+                        TextButton.icon(onPressed: () => widget.onNodeWorksheet(course, point.name, point.content), icon: const Icon(Icons.picture_as_pdf_outlined), label: const KText('PDF')),
+                      ]),
+                    ])),
                   ],
                 )),
               ],
