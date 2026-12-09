@@ -769,9 +769,6 @@ class _KavelyntAppState extends State<KavelyntApp> {
                   children: [
                     _Dashboard(
                       points: _points,
-                      isFounder: _isFounder,
-                      isPremium: _isPremium,
-                      onFounderPremiumChanged: _setFounderPremium,
                       rank: _rank,
                       nextRankAt: _nextRankAt,
                       courses: _courses,
@@ -806,6 +803,9 @@ class _KavelyntAppState extends State<KavelyntApp> {
                     const GuardianHubPage(),
                     _ProfilePage(
                       points: _points,
+                      isFounder: _isFounder,
+                      isPremium: _isPremium,
+                      onFounderPremiumChanged: _setFounderPremium,
                       rank: _rank,
                       assistantName: _assistantName,
                       assistantStyle: _assistantStyle,
@@ -1961,11 +1961,11 @@ class _CoursesPageState extends State<_CoursesPage> {
                 )),
               ],
             ),
-            Row(children: [
-              Expanded(child: TextButton.icon(onPressed: () => widget.onSummary(course), icon: const Icon(Icons.summarize_outlined), label: const KText('Fiche'))),
-              Expanded(child: TextButton.icon(onPressed: () => widget.onFlashcards(course), icon: const Icon(Icons.style_outlined), label: const KText('Flashcards'))),
-              Expanded(child: TextButton.icon(onPressed: () => widget.onSecretQuest(course), icon: const Icon(Icons.visibility_off_outlined), label: const KText('Quête secrète'))),
-              Expanded(child: FilledButton.tonalIcon(onPressed: () => widget.onExercise(course), icon: const Icon(Icons.play_arrow), label: const KText('Exercices'))),
+            Wrap(spacing: 4, runSpacing: 4, children: [
+              TextButton.icon(onPressed: () => widget.onSummary(course), icon: const Icon(Icons.summarize_outlined), label: const KText('Fiche')),
+              TextButton.icon(onPressed: () => widget.onFlashcards(course), icon: const Icon(Icons.style_outlined), label: const KText('Flashcards')),
+              TextButton.icon(onPressed: () => widget.onSecretQuest(course), icon: const Icon(Icons.visibility_off_outlined), label: const KText('Quête secrète')),
+              FilledButton.tonalIcon(onPressed: () => widget.onExercise(course), icon: const Icon(Icons.play_arrow), label: const KText('Exercices')),
             ]),
             Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => widget.onWorksheet(course), icon: const Icon(Icons.picture_as_pdf_outlined), label: const KText('Créer une feuille PDF à imprimer'))),
           ]),
