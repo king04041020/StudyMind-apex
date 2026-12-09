@@ -162,7 +162,7 @@ export default {
         const answer = String(body.answer || "").trim().slice(0, 6000);
         const imageBase64 = String(body.imageBase64 || "");
         const mimeType = String(body.mimeType || "image/jpeg");
-        const allowed = ["revision", "exercise", "worksheet", "extract_course", "correction", "summary", "quests", "secret_quest", "quest_validation"];
+        const allowed = ["revision", "exercise", "worksheet", "extract_course", "correction", "summary", "quests", "secret_quest", "quest_validation", "flashcards"];
         if (!allowed.includes(task)) return respond({ error: "Type de génération inconnu." }, 400);
         if (task === "extract_course") {
           if (!imageBase64 || imageBase64.length > 11_000_000 || !["image/jpeg", "image/png", "image/webp", "image/heic"].includes(mimeType)) {
@@ -180,7 +180,7 @@ export default {
           prompt = "Génère exactement 6 quêtes pédagogiques : 3 principales et 3 secondaires. Chaque quête doit porter sur une matière précise parmi cette liste autorisée : " + JSON.stringify(allowedCourseNames) + ". Le champ course doit reprendre exactement le nom d’une matière de cette liste. Utilise uniquement le passage MATIÈRE EXACTE correspondant et ne mélange jamais deux matières dans une même quête. Chaque consigne doit vérifier une notion réellement présente dans le contenu de la matière indiquée. Réponds uniquement en JSON valide : {\"quests\":[{\"id\":\"id-stable\",\"title\":\"...\",\"description\":\"...\",\"course\":\"nom exact de la matière\",\"type\":\"Principale ou Secondaire\",\"reward\":5}]}. Les quêtes doivent être concrètes, variées et réalisables par un élève.";
         } else if (task === "secret_quest") {
           prompt = "Crée une quête secrète originale, stimulante et faisable, strictement liée à la leçon fournie. Réponds uniquement en JSON valide avec les clés title, description, question, reward. La question doit demander une démonstration ou une explication précise fondée sur le cours. reward doit être 2. Ne donne jamais la solution.";
-        } else if (task === "quest_validation") {
+        } else if (task === "flashcards") {\n          prompt = "Transforme le cours en 12 flashcards de mémorisation. Chaque carte doit poser une question précise sur une notion réellement présente dans le cours et donner une réponse courte, exacte et autonome. Évite les doublons et les questions vagues. Réponds uniquement en JSON valide, sans Markdown, au format : {\\"cards\\":[{\\"front\\":\\"Question\\",\\"back\\":\\"Réponse\\\"}]}. Produis entre 8 et 12 cartes.";\n        } else if (task === "quest_validation") {
           prompt = "Évalue la réponse de l’élève à la quête décrite dans son message. Vérifie précisément qu’elle répond à l’objectif et s’appuie sur le contenu du cours. Une affirmation vague, une réponse vide, une répétition de la consigne ou une preuve insuffisante ne valide pas la quête. Donne exactement une seule ligne de verdict, tout à la fin de ta réponse : RESULTAT: BONNE si la réponse démontre réellement la compréhension, sinon RESULTAT: A_REVOIR. N'écris jamais les deux verdicts. Donne une explication courte et une piste pour progresser. N’accorde jamais la réussite par défaut.";
         } else if (task === "revision" || task === "summary") {
           prompt = task === "revision"
@@ -200,7 +200,7 @@ export default {
           : [{ text: userPrompt }];
         const generated = await callGemini({
           contents: [{ role: "user", parts }],
-          generationConfig: { temperature: 0.45, maxOutputTokens: 2200 }
+          generationConfig: { temperature: 0.45, maxOutputTokens: task === "flashcards" ? 3600 : 2200 }
         }, geminiApiKey);
         const generatedData = generated.data;
         if (!generated.ok && task !== "extract_course") {
@@ -321,7 +321,7 @@ export default {
             });
           }
         }
-        // Une correction doit toujours fournir un verdict explicite. En cas de
+        if (task === "flashcards") {\n          const cleaned = String(content).replace(/\\x60{3}(?:json)?/gi, "").trim();\n          const first = cleaned.indexOf("{");\n          const last = cleaned.lastIndexOf("}");\n          let parsed = null;\n          if (first >= 0 && last > first) { try { parsed = JSON.parse(cleaned.slice(first, last + 1)); } catch (_) {} }\n          const cards = Array.isArray(parsed?.cards) ? parsed.cards.filter(card => card && typeof card.front === "string" && card.front.trim() && typeof card.back === "string" && card.back.trim()).slice(0, 20) : [];\n          if (cards.length < 5) return respond({ error: "Les flashcards générées ne sont pas assez fiables. Réessaie.", code: "FLASHCARDS_INVALID_RESPONSE" }, 502);\n          content = JSON.stringify({ cards: cards.map(card => ({ front: card.front.trim().slice(0, 500), back: card.back.trim().slice(0, 1000) })) });\n        }\n        // Une correction doit toujours fournir un verdict explicite. En cas de
         // format manquant, on choisit prudemment A_REVOIR et aucun PR n'est attribué.
         if (task === "correction" || task === "quest_validation") {
           // Un verdict ambigu, absent ou multiple ne doit jamais attribuer de PR.
