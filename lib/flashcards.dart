@@ -221,7 +221,7 @@ class _FlashcardReviewPageState extends State<_FlashcardReviewPage> {
   @override
   Widget build(BuildContext context) {
     final finished = _index >= _dueIndices.length;
-    final card = finished ? null : _cards[_index];
+    final card = finished ? null : _cards[_dueIndices[_index]];
     return Scaffold(
       appBar: AppBar(title: Text(widget.course)),
       body: Padding(
@@ -232,7 +232,7 @@ class _FlashcardReviewPageState extends State<_FlashcardReviewPage> {
                 const SizedBox(height: 12),
                 const Text('Session terminée !', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 8),
-                Text(_cards.isEmpty ? 'Aucune carte à réviser maintenant. Reviens à la prochaine échéance.' : 'Il reste $_dueCount cartes à réviser maintenant.'),
+                Text(_dueIndices.isEmpty ? 'Aucune carte à réviser maintenant. Reviens à la prochaine échéance.' : 'Il reste $_dueCount cartes à réviser maintenant.'),
                 const SizedBox(height: 18),
                 FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Terminer')),
               ]))
