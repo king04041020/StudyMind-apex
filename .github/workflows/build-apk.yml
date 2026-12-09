@@ -19,7 +19,7 @@ on:
       - ".github/workflows/build-apk.yml"
 
 concurrency:
-  group: kavelynt-android-build
+  group: kavelynt-android-build-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
