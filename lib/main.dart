@@ -1418,14 +1418,12 @@ class _KavelyntAppState extends State<KavelyntApp> {
               TextButton(onPressed: () async {
                 try {
                   await FileSaver.instance.saveAs(name: 'Kavelynt-$safeName', bytes: bytes, ext: 'pdf', mimeType: MimeType.pdf);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('PDF enregistré.')));
+                  _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('PDF enregistré. Tu peux ensuite envoyer tes réponses en photos ou vidéo depuis cette fenêtre.')));
                 } catch (error) {
                   if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: KText('Téléchargement impossible : $error')));
                 }
               }, child: const KText('Télécharger PDF')),
               FilledButton(onPressed: () async {
-                Navigator.pop(ctx);
                 await Printing.layoutPdf(name: 'Kavelynt-$safeName.pdf', onLayout: (_) async => bytes);
               }, child: const KText('Imprimer')),
             ],
