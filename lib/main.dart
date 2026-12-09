@@ -858,11 +858,19 @@ class _KavelyntAppState extends State<KavelyntApp> {
   Future<void> _setFounderPremium(bool enabled) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null || !_isFounder) throw Exception('Action réservée au fondateur.');
-    await FirebaseFirestore.instance.collection('users').doc(user.uid).collection('premiumState').doc('main').set({
+    final userRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
+    final batch = FirebaseFirestore.instance.batch();
+    batch.set(userRef.collection('premiumState').doc('main'), {
       'tier': enabled ? 'premium' : 'free',
       'updatedAt': FieldValue.serverTimestamp(),
       'updatedBy': user.uid,
     });
+    batch.set(userRef.collection('premiumAudit').doc(), {
+      'tier': enabled ? 'premium' : 'free',
+      'actorUid': user.uid,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
     if (mounted) setState(() => _isPremium = enabled);
   }
 
