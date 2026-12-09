@@ -2633,11 +2633,13 @@ class _WorksheetSubmissionPageState extends State<WorksheetSubmissionPage> {
       );
       if (source == null) return;
       final picker = ImagePicker();
-      final selected = source == ImageSource.gallery
-          ? await picker.pickMultiImage(imageQuality: 72, maxWidth: 1800)
-          : <XFile>[
-              if (await picker.pickImage(source: ImageSource.camera, imageQuality: 72, maxWidth: 1800) case final photo?) photo
-            ];
+      List<XFile> selected;
+      if (source == ImageSource.gallery) {
+        selected = await picker.pickMultiImage(imageQuality: 72, maxWidth: 1800);
+      } else {
+        final photo = await picker.pickImage(source: ImageSource.camera, imageQuality: 72, maxWidth: 1800);
+        selected = photo == null ? <XFile>[] : <XFile>[photo];
+      }
       if (!mounted || selected.isEmpty) return;
       if (selected.length + _photos.length > 8) {
         setState(() => _feedback = 'Tu peux envoyer jusqu’à 8 photos par correction.');
