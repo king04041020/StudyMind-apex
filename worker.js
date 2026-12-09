@@ -169,6 +169,10 @@ export default {
           if (!imageBase64 || imageBase64.length > 11_000_000 || !["image/jpeg", "image/png", "image/webp", "image/heic"].includes(mimeType)) {
             return respond({ error: "Photo invalide ou trop volumineuse (8 Mo maximum)." }, 400);
           }
+        } else if (task === "correction" && correctionImages.length) {
+          if (correctionImages.some(image => image.data.length > 7_000_000 || !["image/jpeg", "image/png", "image/webp"].includes(image.mimeType))) {
+            return respond({ error: "Une image de réponse est invalide ou trop volumineuse (5 Mo maximum)." }, 400);
+          }
         } else if (source.length < 20) {
           return respond({ error: "Ajoute d'abord le contenu du cours (au moins 20 caractères)." }, 400);
         }
