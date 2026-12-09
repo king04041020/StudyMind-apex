@@ -2665,11 +2665,13 @@ class _WorksheetSubmissionPageState extends State<WorksheetSubmissionPage> {
     try {
       final token = await user.getIdToken(true);
       final images = <Map<String, String>>[];
+      var totalBytes = 0;
       for (var i = 0; i < _photos.length; i++) {
         final file = _photos[i];
         final bytes = await file.readAsBytes();
-        if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) {
-          throw Exception('La photo ${i + 1} dépasse 5 Mo. Réduis sa taille puis réessaie.');
+        totalBytes += bytes.length;
+        if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024 || totalBytes > 12 * 1024 * 1024) {
+          throw Exception('Les photos dépassent la limite de taille. Envoie moins de pages ou réduis leur résolution.');
         }
         images.add({'mimeType': file.mimeType ?? 'image/jpeg', 'data': base64Encode(bytes)});
       }
