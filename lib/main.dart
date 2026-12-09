@@ -2711,7 +2711,8 @@ class _WorksheetSubmissionPageState extends State<WorksheetSubmissionPage> {
           throw Exception('La vidéo doit faire au maximum 12 Mo. Essaie une vidéo plus courte.');
         }
         videoBase64 = base64Encode(videoBytes);
-        videoMimeType = _video!.mimeType ?? 'video/mp4';
+        final videoName = _video!.name.toLowerCase();
+        videoMimeType = videoName.endsWith('.mov') ? 'video/quicktime' : 'video/mp4';
       }
       final response = await http.post(
         Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate'),
