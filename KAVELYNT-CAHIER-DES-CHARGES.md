@@ -391,4 +391,4 @@ Valider les prix exacts en CDF, les prestataires de paiement réellement disponi
 
 ### État de la première intégration
 
-La première version comprend la génération IA structurée, les paquets synchronisés dans Firestore et une révision avec planification simple. Le mode Premium fondateur est stocké séparément et protégé par les règles Firestore : seul le compte fondateur peut changer son propre niveau. Les paiements réels, les quotas Premium complets et la facturation ne sont pas activés dans cette version.
+La première version comprend la génération IA structurée, les paquets synchronisés dans Firestore et une révision avec planification simple. Le mode Premium fondateur est stocké séparément et protégé par les règles Firestore : seul le compte fondateur peut changer son propre niveau ; chaque bascule est inscrite dans un journal append-only privé au fondateur. Les paiements réels, les quotas Premium complets et la facturation ne sont pas activés dans cette version.
