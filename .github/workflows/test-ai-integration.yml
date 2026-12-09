@@ -2,23 +2,17 @@ name: Test Kavelynt AI end-to-end
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - "worker.js"
-      - ".github/workflows/test-ai-integration.yml"
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "worker.js"
-      - ".github/workflows/test-ai-integration.yml"
+  workflow_run:
+    workflows:
+      - Deploy Kavelynt AI Worker
+    types:
+      - completed
 permissions:
   contents: read
 
 jobs:
   integration:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
