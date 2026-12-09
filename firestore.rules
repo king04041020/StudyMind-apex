@@ -53,6 +53,18 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // Journal append-only des changements Free/Premium du fondateur.
+      match /premiumAudit/{entryId} {
+        allow read: if owns(userId) && isFounder();
+        allow create: if owns(userId)
+          && isFounder()
+          && request.resource.data.keys().hasOnly(['tier', 'actorUid', 'createdAt'])
+          && request.resource.data.tier in ['free', 'premium']
+          && request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+
       // Paquets de flashcards privés, synchronisés entre les appareils du compte.
       match /flashcardDecks/{deckId} {
         allow read, delete: if owns(userId);
