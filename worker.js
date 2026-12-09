@@ -189,13 +189,7 @@ export default {
           prompt = 'Transforme le cours en 12 flashcards de mémorisation. Chaque carte doit poser une question précise sur une notion réellement présente dans le cours et donner une réponse courte, exacte et autonome. Évite les doublons et les questions vagues. Réponds uniquement en JSON valide, sans Markdown, au format : {"cards":[{"front":"Question","back":"Réponse"}]}. Produis entre 8 et 12 cartes.';
         } else if (task === "quest_validation") {
           prompt = "Évalue la réponse de l’élève à la quête décrite dans son message. Vérifie précisément qu’elle répond à l’objectif et s’appuie sur le contenu du cours. Une affirmation vague, une réponse vide, une répétition de la consigne ou une preuve insuffisante ne valide pas la quête. Donne exactement une seule ligne de verdict, tout à la fin de ta réponse : RESULTAT: BONNE si la réponse démontre réellement la compréhension, sinon RESULTAT: A_REVOIR. N'écris jamais les deux verdicts. Donne une explication courte et une piste pour progresser. N’accorde jamais la réussite par défaut.";
-        } else if (task === "flashcards") {
-            const chunks = source.split(/(?<=[.!?;])\\s+|\\n+/).map(value => value.trim()).filter(value => value.length >= 12);
-            const units = chunks.length >= 5 ? chunks : (source.match(/.{1,150}(?:\\s|$)/g) || []).map(value => value.trim()).filter(value => value.length >= 12);
-            const cards = units.slice(0, 12).map((value, index) => ({ front: "Que faut-il retenir de l’idée " + (index + 1) + " du cours ?", back: value }));
-            while (cards.length < 5 && source.trim().length >= 20) cards.push({ front: "Explique cette notion du cours : " + (cards.length + 1), back: source.trim().slice(cards.length * 60, (cards.length + 1) * 60) || source.trim().slice(0, 300) });
-            fallbackContent = JSON.stringify({ cards });
-          } else if (task === "revision" || task === "summary") {
+        } else if (task === "revision" || task === "summary") {
           prompt = task === "revision"
             ? "Crée une fiche de révision complète et pédagogique avec titre, objectifs, notions clés, définitions, explications, exemples et mini-récapitulatif."
             : "Fais un résumé fidèle, clair et structuré du cours avec les idées essentielles.";
@@ -261,6 +255,22 @@ export default {
             return respond({ error: "Impossible de générer des quêtes fiables pour ces cours pour le moment. Réessaie plus tard.", code: "QUESTS_AI_UNAVAILABLE" }, 503);
           } else if (task === "secret_quest") {
             fallbackContent = JSON.stringify({title:"Défi secret : transmettre la leçon",description:"Explique une notion essentielle sans recopier le cours.",question:"Choisis une notion importante du cours, définis-la et illustre-la avec un exemple tiré de la leçon.",reward:2});
+          } else if (task === "flashcards") {
+            const words = source.replace(/\\s+/g, " ").trim().split(" ");
+            const chunkSize = Math.max(1, Math.ceil(words.length / 5));
+            const cards = [];
+            for (let i = 0; i < words.length && cards.length < 12; i += chunkSize) {
+              const back = words.slice(i, i + chunkSize).join(" ").trim();
+              if (back.length >= 12) cards.push({ front: "Que faut-il retenir de cette partie du cours ?", back });
+            }
+            if (cards.length < 5 && source.trim().length >= 20) {
+              const pieces = source.trim().split(/[,;:.!?]\\s*/).map(value => value.trim()).filter(value => value.length >= 8);
+              for (const piece of pieces) {
+                if (cards.length >= 5) break;
+                if (!cards.some(card => card.back === piece)) cards.push({ front: "Explique cette notion du cours.", back: piece });
+              }
+            }
+            fallbackContent = JSON.stringify({ cards });
           } else if (task === "correction" || task === "quest_validation") {
             fallbackContent = "La correction automatique est temporairement indisponible. Relis le cours et vérifie que ta réponse contient une définition exacte, une explication et un exemple pertinent. Ta réponse doit être revue lorsque le service IA sera rétabli.\\nRESULTAT: A_REVOIR";
           }
