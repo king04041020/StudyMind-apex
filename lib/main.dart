@@ -1385,7 +1385,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
     try {
       final worksheet = await _generateWorksheetData(course: course, difficulty: difficulty, questionCount: questionCount);
       final content = worksheet['content']!;
-      final answerKeyId = await _saveWorksheetAnswerKey(course, worksheet['answerKey']!);
+      await _saveWorksheetAnswerKey(course, worksheet['answerKey']!);
       try { await _saveStudyArtifact('worksheet', course, content); } catch (e) { debugPrint('Worksheet archive failed: $e'); }
       if (!mounted) return;
       _navigatorKey.currentState?.pop();
@@ -2058,9 +2058,9 @@ class _CoursesPageState extends State<_CoursesPage> {
                         trailing: widget.isFounder ? const KText('Illimité') : KText('${7-chapter.subPoints.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
                         onTap: () => widget.onAddSubPoint(course, chapter)),
                     Wrap(spacing: 4, children: [
-                      TextButton.icon(onPressed: () => widget.onNodeRevision(course, chapter.name, [chapter.content, ...chapter.subPoints.map((p) => '${p.name}\\n${p.content}')].where((s) => s.trim().isNotEmpty).join('\\n\\n')), icon: const Icon(Icons.menu_book_outlined), label: const KText('Fiche du chapitre')),
-                      TextButton.icon(onPressed: () => widget.onNodeExercise(course, chapter.name, [chapter.content, ...chapter.subPoints.map((p) => '${p.name}\\n${p.content}')].where((s) => s.trim().isNotEmpty).join('\\n\\n')), icon: const Icon(Icons.quiz_outlined), label: const KText('Exercice du chapitre')),
-                      TextButton.icon(onPressed: () => widget.onNodeWorksheet(course, chapter.name, [chapter.content, ...chapter.subPoints.map((p) => '${p.name}\\n${p.content}')].where((s) => s.trim().isNotEmpty).join('\\n\\n')), icon: const Icon(Icons.picture_as_pdf_outlined), label: const KText('PDF du chapitre')),
+                      TextButton.icon(onPressed: () => widget.onNodeRevision(course, chapter.name, [chapter.content, ...chapter.subPoints.map((p) => '${p.name}\\n${p.content}')].where((s) => s.trim().isNotEmpty).join('\n\n')), icon: const Icon(Icons.menu_book_outlined), label: const KText('Fiche du chapitre')),
+                      TextButton.icon(onPressed: () => widget.onNodeExercise(course, chapter.name, [chapter.content, ...chapter.subPoints.map((p) => '${p.name}\\n${p.content}')].where((s) => s.trim().isNotEmpty).join('\n\n')), icon: const Icon(Icons.quiz_outlined), label: const KText('Exercice du chapitre')),
+                      TextButton.icon(onPressed: () => widget.onNodeWorksheet(course, chapter.name, [chapter.content, ...chapter.subPoints.map((p) => '${p.name}\\n${p.content}')].where((s) => s.trim().isNotEmpty).join('\n\n')), icon: const Icon(Icons.picture_as_pdf_outlined), label: const KText('PDF du chapitre')),
                     ]),
                     ...chapter.subPoints.map((point) => Column(children: [
                       ListTile(
