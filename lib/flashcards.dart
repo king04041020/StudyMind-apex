@@ -183,8 +183,9 @@ class _FlashcardReviewPage extends StatefulWidget {
 }
 
 class _FlashcardReviewPageState extends State<_FlashcardReviewPage> {
-  late final List<Map<String, dynamic>> _cards = widget.initialCards.where((card) {
-    final due = DateTime.tryParse(card['dueAt']?.toString() ?? '');
+  late final List<Map<String, dynamic>> _cards = widget.initialCards;
+  late final List<int> _dueIndices = List<int>.generate(_cards.length, (index) => index).where((index) {
+    final due = DateTime.tryParse(_cards[index]['dueAt']?.toString() ?? '');
     return due == null || !due.isAfter(DateTime.now().toUtc());
   }).toList();
   int _index = 0;
@@ -197,9 +198,9 @@ class _FlashcardReviewPageState extends State<_FlashcardReviewPage> {
   }).length;
 
   Future<void> _rate(bool knewIt) async {
-    if (_saving || _index >= _cards.length) return;
+    if (_saving || _index >= _dueIndices.length) return;
     setState(() => _saving = true);
-    final card = _cards[_index];
+    final card = _cards[_dueIndices[_index]];
     final streak = knewIt ? ((card['successStreak'] as num?)?.toInt() ?? 0) + 1 : 0;
     final previousInterval = (card['intervalDays'] as num?)?.toInt() ?? 0;
     final interval = knewIt ? (streak == 1 ? 1 : streak == 2 ? 3 : streak == 3 ? 7 : (previousInterval * 2).clamp(14, 60).toInt()) : 1;
@@ -219,7 +220,7 @@ class _FlashcardReviewPageState extends State<_FlashcardReviewPage> {
 
   @override
   Widget build(BuildContext context) {
-    final finished = _index >= _cards.length;
+    final finished = _index >= _dueIndices.length;
     final card = finished ? null : _cards[_index];
     return Scaffold(
       appBar: AppBar(title: Text(widget.course)),
@@ -236,9 +237,9 @@ class _FlashcardReviewPageState extends State<_FlashcardReviewPage> {
                 FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Terminer')),
               ]))
             : Column(children: [
-                LinearProgressIndicator(value: (_index + 1) / _cards.length, color: _flashPurple),
+                LinearProgressIndicator(value: (_index + 1) / _dueIndices.length, color: _flashPurple),
                 const SizedBox(height: 12),
-                Text('Carte ${_index + 1} / ${_cards.length}', style: const TextStyle(color: Colors.white70)),
+                Text('Carte ${_index + 1} / ${_dueIndices.length}', style: const TextStyle(color: Colors.white70)),
                 const SizedBox(height: 18),
                 Expanded(
                   child: InkWell(
