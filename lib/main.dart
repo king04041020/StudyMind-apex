@@ -21,6 +21,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'guardian_hub.dart';
 import 'app_text.dart';
+import 'flashcards.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -438,6 +439,7 @@ class _KavelyntAppState extends State<KavelyntApp> {
   bool _dailyQuestDone = false;
   String _dailyQuestDate = '';
   bool _loading = true;
+  bool _isPremium = false;
   bool _localDataLoaded = false;
   String? _cloudUid;
 
@@ -565,6 +567,8 @@ class _KavelyntAppState extends State<KavelyntApp> {
       } else {
         await ref.set(_cloudState(), SetOptions(merge: true));
       }
+      final premiumSnapshot = await FirebaseFirestore.instance.collection('users').doc(user.uid).collection('premiumState').doc('main').get();
+      if (mounted) setState(() => _isPremium = premiumSnapshot.data()?['tier'] == 'premium');
       await _ensureAiQuests();
     } catch (error) { _cloudUid = null; debugPrint('Kavelynt cloud sync failed: $error'); }
   }
@@ -780,6 +784,8 @@ class _KavelyntAppState extends State<KavelyntApp> {
                       onTakePhoto: _takeCoursePhoto,
                       onWorksheet: _generateExerciseWorksheet,
                       onSummary: _showSummary,
+                      onFlashcards: _openFlashcards,
+                      isPremium: _isPremium,
                       onSecretQuest: _openCourseSecretQuest,
                       onDeleteCourses: _deleteCourses,
                       onAddChapter: _addChapter,
@@ -797,6 +803,9 @@ class _KavelyntAppState extends State<KavelyntApp> {
                     const GuardianHubPage(),
                     _ProfilePage(
                       points: _points,
+                      isFounder: _isFounder,
+                      isPremium: _isPremium,
+                      onFounderPremiumChanged: _setFounderPremium,
                       rank: _rank,
                       assistantName: _assistantName,
                       assistantStyle: _assistantStyle,
@@ -844,6 +853,23 @@ class _KavelyntAppState extends State<KavelyntApp> {
               ),
       ))),
     );
+  }
+
+  Future<void> _setFounderPremium(bool enabled) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || !_isFounder) throw Exception('Action réservée au fondateur.');
+    await FirebaseFirestore.instance.collection('users').doc(user.uid).collection('premiumState').doc('main').set({
+      'tier': enabled ? 'premium' : 'free',
+      'updatedAt': FieldValue.serverTimestamp(),
+      'updatedBy': user.uid,
+    });
+    if (mounted) setState(() => _isPremium = enabled);
+  }
+
+  void _openFlashcards(Course course) {
+    _navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => FlashcardsPage(
+      course: course.name, courseContent: course.content, language: _language,
+    )));
   }
 
   void _changeTab(int index) {
@@ -1812,7 +1838,7 @@ class _CoursesPage extends StatefulWidget {
   const _CoursesPage({
     required this.isFounder, required this.courses, required this.onAdd, required this.onExercise,
     required this.onImport, required this.onTakePhoto, required this.onWorksheet,
-    required this.onSummary, required this.onSecretQuest,
+    required this.onSummary, required this.onFlashcards, required this.isPremium, required this.onSecretQuest,
     required this.onDeleteCourses, required this.onAddChapter, required this.onAddSubPoint, required this.onToggleChapterComplete, required this.onToggleSubPointComplete, required this.onArchive,
   });
   final bool isFounder;
@@ -1823,6 +1849,8 @@ class _CoursesPage extends StatefulWidget {
   final VoidCallback onTakePhoto;
   final void Function(Course) onWorksheet;
   final void Function(Course) onSummary;
+  final void Function(Course) onFlashcards;
+  final bool isPremium;
   final void Function(Course) onSecretQuest;
   final void Function(List<Course>) onDeleteCourses;
   final void Function(Course) onAddChapter;
@@ -1862,6 +1890,7 @@ class _CoursesPageState extends State<_CoursesPage> {
     padding: const EdgeInsets.all(18),
     children: [
       _pageHeader('BIBLIOTHÈQUE', 'Tes espaces de connaissances'),
+      if (widget.isPremium) const Padding(padding: EdgeInsets.only(top: 6), child: KText('MODE PREMIUM ACTIF • FONDATEUR', style: TextStyle(color: kavelyntGold, fontWeight: FontWeight.w900, fontSize: 11))),
       const SizedBox(height: 14),
       Row(children: [
         Expanded(child: FilledButton.icon(onPressed: widget.onAdd, icon: const Icon(Icons.add), label: const KText('Créer une matière'))),
@@ -1933,10 +1962,11 @@ class _CoursesPageState extends State<_CoursesPage> {
                 )),
               ],
             ),
-            Row(children: [
-              Expanded(child: TextButton.icon(onPressed: () => widget.onSummary(course), icon: const Icon(Icons.summarize_outlined), label: const KText('Fiche'))),
-              Expanded(child: TextButton.icon(onPressed: () => widget.onSecretQuest(course), icon: const Icon(Icons.visibility_off_outlined), label: const KText('Quête secrète'))),
-              Expanded(child: FilledButton.tonalIcon(onPressed: () => widget.onExercise(course), icon: const Icon(Icons.play_arrow), label: const KText('Exercices'))),
+            Wrap(spacing: 4, runSpacing: 4, children: [
+              TextButton.icon(onPressed: () => widget.onSummary(course), icon: const Icon(Icons.summarize_outlined), label: const KText('Fiche')),
+              TextButton.icon(onPressed: () => widget.onFlashcards(course), icon: const Icon(Icons.style_outlined), label: const KText('Flashcards')),
+              TextButton.icon(onPressed: () => widget.onSecretQuest(course), icon: const Icon(Icons.visibility_off_outlined), label: const KText('Quête secrète')),
+              FilledButton.tonalIcon(onPressed: () => widget.onExercise(course), icon: const Icon(Icons.play_arrow), label: const KText('Exercices')),
             ]),
             Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => widget.onWorksheet(course), icon: const Icon(Icons.picture_as_pdf_outlined), label: const KText('Créer une feuille PDF à imprimer'))),
           ]),
@@ -2743,6 +2773,9 @@ class _ProfilePhotoEditorState extends State<ProfilePhotoEditor> {
 class _ProfilePage extends StatelessWidget {
   const _ProfilePage({
     required this.points,
+    required this.isFounder,
+    required this.isPremium,
+    required this.onFounderPremiumChanged,
     required this.rank,
     required this.assistantName,
     required this.assistantStyle,
@@ -2755,6 +2788,9 @@ class _ProfilePage extends StatelessWidget {
   });
 
   final int points;
+  final bool isFounder;
+  final bool isPremium;
+  final Future<void> Function(bool) onFounderPremiumChanged;
   final String rank;
   final String assistantName;
   final String assistantStyle;
@@ -2804,6 +2840,13 @@ class _ProfilePage extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 12),
+          Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [const Icon(Icons.workspace_premium, color: kavelyntGold), const SizedBox(width: 8), const Expanded(child: KText('KAVELYNT PREMIUM', style: TextStyle(fontWeight: FontWeight.w900, color: kavelyntGold))), Text(isPremium ? 'ACTIF' : 'FREE', style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white70))]),
+            const SizedBox(height: 8),
+            const KText('Mode Premium de test : aperçu des avantages prévus. Les quotas Premium complets et les paiements réels ne sont pas encore activés dans cette compilation.', style: TextStyle(color: Colors.white70, fontSize: 12)),
+            if (isFounder) SwitchListTile(contentPadding: EdgeInsets.zero, title: const KText('Mode de test fondateur'), subtitle: const KText('Basculer gratuitement entre Free et Premium sur ton compte.'), value: isPremium, onChanged: (value) async { try { await onFounderPremiumChanged(value); } catch (error) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Modification impossible : $error'))); } }),
+          ]))),
           const SizedBox(height: 12),
           StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
             stream: FirebaseAuth.instance.currentUser == null ? null : FirebaseFirestore.instance
