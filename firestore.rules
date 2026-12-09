@@ -103,6 +103,21 @@ service cloud.firestore {
         allow read, create, update, delete: if owns(userId);
       }
 
+      // Corrigés des feuilles PDF : séparés des documents visibles et accessibles
+      // uniquement au propriétaire du compte.
+      match /worksheetAnswerKeys/{worksheetId} {
+        allow read: if owns(userId);
+        allow create: if owns(userId)
+          && request.resource.data.keys().hasOnly(['course', 'answerKey', 'createdAt'])
+          && request.resource.data.course is string
+          && request.resource.data.course.size() <= 160
+          && request.resource.data.answerKey is string
+          && request.resource.data.answerKey.size() >= 10
+          && request.resource.data.answerKey.size() <= 12000
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+
       match /assistantChats/{chatId}/messages/{messageId} {
         allow read: if owns(userId);
         allow create: if owns(userId)
