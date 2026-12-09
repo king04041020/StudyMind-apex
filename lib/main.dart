@@ -2624,7 +2624,20 @@ class _WorksheetSubmissionPageState extends State<WorksheetSubmissionPage> {
 
   Future<void> _pickPhotos() async {
     try {
-      final selected = await ImagePicker().pickMultiImage(imageQuality: 72, maxWidth: 1800);
+      final source = await showModalBottomSheet<ImageSource>(
+        context: context,
+        builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.photo_library_outlined), title: const KText('Choisir dans la galerie'), onTap: () => Navigator.pop(ctx, ImageSource.gallery)),
+          ListTile(leading: const Icon(Icons.camera_alt_outlined), title: const KText('Photographier une page'), onTap: () => Navigator.pop(ctx, ImageSource.camera)),
+        ])),
+      );
+      if (source == null) return;
+      final picker = ImagePicker();
+      final selected = source == ImageSource.gallery
+          ? await picker.pickMultiImage(imageQuality: 72, maxWidth: 1800)
+          : <XFile>[
+              if (await picker.pickImage(source: ImageSource.camera, imageQuality: 72, maxWidth: 1800) case final photo?) photo
+            ];
       if (!mounted || selected.isEmpty) return;
       if (selected.length + _photos.length > 8) {
         setState(() => _feedback = 'Tu peux envoyer jusqu’à 8 photos par correction.');
