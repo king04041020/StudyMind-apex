@@ -215,7 +215,7 @@ export default {
         if (!generated.ok && task !== "extract_course") {
           // Secours local pour que les fonctions pédagogiques restent utilisables
           // même pendant une panne temporaire de Gemini.
-          const excerpt = source.replace(/\\s+/g, " ").trim();
+          const excerpt = source.replace(/\s+/g, " ").trim();
           const shortExcerpt = excerpt.length > 900 ? excerpt.slice(0, 900) + "…" : excerpt;
           let fallbackContent = "";
           let fallbackAnswerKey = "";
@@ -226,7 +226,7 @@ export default {
               "COURS DE RÉFÉRENCE", shortExcerpt, "", "EXERCICES",
               ...Array.from({ length: questionCount }, (_, index) => (index + 1) + ". Explique une notion précise du cours et donne un exemple fidèle au texte de référence."),
               "", "Nom : ____________________    Date : ____________________"
-            ].join("\\n");
+            ].join("\n");
             fallbackAnswerKey = "Corrigé de secours : les réponses doivent reprendre fidèlement les définitions, notions, relations et exemples explicitement présents dans le cours. Toute réponse doit être vérifiée question par question avant attribution de PR.";
           } else if (task === "revision" || task === "summary") {
             fallbackContent = [
@@ -264,7 +264,7 @@ export default {
               if (back.length >= 12) cards.push({ front: "Que faut-il retenir de cette partie du cours ?", back });
             }
             if (cards.length < 5 && source.trim().length >= 20) {
-              const pieces = source.trim().split(/[,;:.!?]\\s*/).map(value => value.trim()).filter(value => value.length >= 8);
+              const pieces = source.trim().split(/[,;:.!?]\s*/).map(value => value.trim()).filter(value => value.length >= 8);
               for (const piece of pieces) {
                 if (cards.length >= 5) break;
                 if (!cards.some(card => card.back === piece)) cards.push({ front: "Explique cette notion du cours.", back: piece });
@@ -350,7 +350,7 @@ export default {
         }
         let worksheetAnswerKey = "";
         if (task === "worksheet") {
-          const cleaned = String(content).replace(/\\x60{3}(?:json)?/gi, "").trim();
+          const cleaned = String(content).replace(/\x60{3}(?:json)?/gi, "").trim();
           const first = cleaned.indexOf("{");
           const last = cleaned.lastIndexOf("}");
           let parsed = null;
