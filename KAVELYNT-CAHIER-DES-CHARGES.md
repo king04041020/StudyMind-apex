@@ -378,3 +378,17 @@ PREMIUM ne doit pas être pay-to-win : aucun avantage d'abonnement ne doit achet
 ### Éléments à finaliser avant activation commerciale
 
 Valider les prix exacts en CDF, les prestataires de paiement réellement disponibles, les règles fiscales et de remboursement, les conditions d'essai et de renouvellement, les textes légaux et les exigences des boutiques d'applications. Ne pas activer de paiement réel tant que ces éléments et les tests serveur ne sont pas validés.
+
+## 20. KAVELYNT MEMORY — flashcards et mémorisation espacée
+
+- Depuis chaque matière, l'élève peut créer un paquet de flashcards à partir du contenu réel du cours.
+- Chaque carte présente une question au recto et une réponse au verso. L'élève tente de répondre avant de révéler la réponse.
+- Après révélation, l'élève indique « Je savais » ou « À revoir ». La planification est adaptative : une carte non maîtrisée revient rapidement ; une carte maîtrisée revient après des intervalles progressivement plus longs.
+- Les cartes et leur progression sont enregistrées dans le compte et synchronisées entre les appareils.
+- Les cartes doivent rester strictement liées au cours source, sans notions inventées ni doublons. Une génération invalide doit être refusée.
+- Les flashcards sont un outil de mémorisation et ne donnent pas automatiquement de PR au simple fait de retourner une carte.
+- Les paquets sont privés à leur propriétaire et peuvent être révisés à plusieurs reprises.
+
+### État de la première intégration
+
+La première version comprend la génération IA structurée, les paquets synchronisés dans Firestore et une révision avec planification simple. Le mode Premium fondateur est stocké séparément et protégé par les règles Firestore : seul le compte fondateur peut changer son propre niveau. Les paiements réels, les quotas Premium complets et la facturation ne sont pas activés dans cette version.
