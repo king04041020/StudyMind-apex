@@ -8,12 +8,17 @@ on:
     paths:
       - "worker.js"
       - ".github/workflows/test-ai-integration.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "worker.js"
+      - ".github/workflows/test-ai-integration.yml"
 permissions:
   contents: read
 
 jobs:
   integration:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -115,8 +120,14 @@ jobs:
             -H 'Content-Type: application/json' -H "Authorization: Bearer $FIREBASE_ID_TOKEN" \
             -d "$BODY" 'https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate')"
           CONTENT="$(jq -r '.content // empty' <<< "$RESPONSE")"
+          ANSWER_KEY="$(jq -r '.answerKey // empty' <<< "$RESPONSE")"
           test "${#CONTENT}" -gt 100
-          echo "WORKSHEET_OK: printable exercise list generated."
+          test "${#ANSWER_KEY}" -gt 10
+          if grep -Eiq '(^|[[:space:]])(CORRIGÉ|CORRECTION)([[:space:]]|$)' <<< "$CONTENT"; then
+            echo "Worksheet PDF content unexpectedly contains a correction."
+            exit 1
+          fi
+          echo "WORKSHEET_OK: questions and private answer key are separated."
 
       - name: Test photographed course extraction
         env:
@@ -152,6 +163,28 @@ jobs:
           CONTENT="$(jq -r '.content // empty' <<< "$RESPONSE")"
           printf '%s' "$CONTENT" | jq -e '(if type == "string" then fromjson else . end) | (.cards | type == "array" and length >= 5) and ([.cards[] | select(.front and .back)] | length >= 5)' >/dev/null
           echo "FLASHCARDS_OK: structured question/answer cards generated."
+
+      - name: Test handwritten answer image correction route
+        env:
+          FIREBASE_ID_TOKEN: ${{ steps.auth.outputs.id_token }}
+        run: |
+          set -euo pipefail
+          IMAGE=' /9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQJ//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAwEBPwF//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9k='
+          IMAGE="$(printf '%s' "$IMAGE" | tr -d ' ')"
+          BODY="$(jq -n --arg image "$IMAGE" '{task:"correction",course:"Test de sciences",text:"La photosynthèse utilise la lumière, l’eau et le dioxyde de carbone pour produire des sucres et libérer de l’oxygène.",answer:"CORRIGÉ PRIVÉ : la plante utilise lumière, eau et dioxyde de carbone pour produire des sucres et libérer de l’oxygène.",images:[{mimeType:"image/jpeg",data:$image}] }')"
+          HTTP_CODE="$(curl --silent --show-error --max-time 100 -o /tmp/worker-photo-correction.json -w '%{http_code}' \
+            -H 'Content-Type: application/json' -H "Authorization: Bearer $FIREBASE_ID_TOKEN" \
+            -d "$BODY" 'https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate')"
+          RESPONSE="$(cat /tmp/worker-photo-correction.json)"
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Photo correction returned HTTP $HTTP_CODE:"
+            jq . <<< "$RESPONSE"
+            exit 1
+          fi
+          CONTENT="$(jq -r '.content // empty' <<< "$RESPONSE")"
+          test -n "$CONTENT"
+          grep -Eq 'RESULTAT: (BONNE|A_REVOIR)' <<< "$CONTENT"
+          echo "PHOTO_CORRECTION_ROUTE_OK: authenticated image correction returned a safe verdict."
 
       - name: Test AI quest generation
         env:
