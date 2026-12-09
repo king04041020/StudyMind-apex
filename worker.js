@@ -163,15 +163,20 @@ export default {
         const imageBase64 = String(body.imageBase64 || "");
         const mimeType = String(body.mimeType || "image/jpeg");
         const correctionImages = Array.isArray(body.images) ? body.images.filter(item => item && typeof item.data === "string" && typeof item.mimeType === "string").slice(0, 8) : [];
+        const videoBase64 = String(body.videoBase64 || "");
+        const videoMimeType = String(body.videoMimeType || "video/mp4");
         const allowed = ["revision", "exercise", "worksheet", "extract_course", "correction", "summary", "quests", "secret_quest", "quest_validation", "flashcards"];
         if (!allowed.includes(task)) return respond({ error: "Type de génération inconnu." }, 400);
         if (task === "extract_course") {
           if (!imageBase64 || imageBase64.length > 11_000_000 || !["image/jpeg", "image/png", "image/webp", "image/heic"].includes(mimeType)) {
             return respond({ error: "Photo invalide ou trop volumineuse (8 Mo maximum)." }, 400);
           }
-        } else if (task === "correction" && correctionImages.length) {
+        } else if (task === "correction" && (correctionImages.length || videoBase64)) {
           if (correctionImages.some(image => image.data.length > 7_000_000 || !["image/jpeg", "image/png", "image/webp"].includes(image.mimeType))) {
             return respond({ error: "Une image de réponse est invalide ou trop volumineuse (5 Mo maximum)." }, 400);
+          }
+          if (videoBase64 && (videoBase64.length > 18_000_000 || !["video/mp4", "video/quicktime"].includes(videoMimeType))) {
+            return respond({ error: "La vidéo doit être au format MP4/MOV et faire au maximum 12 Mo." }, 400);
           }
         } else if (source.length < 20) {
           return respond({ error: "Ajoute d'abord le contenu du cours (au moins 20 caractères)." }, 400);
@@ -196,8 +201,8 @@ export default {
         } else if (task === "exercise") {
           prompt = "Crée un exercice original strictement limité aux notions réellement expliquées dans le cours fourni. Avant de rédiger, identifie le sujet précis de la leçon et reste dans ce sujet : ne mélange jamais avec d’autres chapitres de la même matière et n’introduis aucune notion non enseignée. Pour un cours de mathématiques sur l’addition des nombres ronds, propose uniquement des additions de nombres ronds adaptées au niveau du cours (par exemple dizaines ou centaines rondes) : aucun x, aucune inconnue, aucune équation, aucune multiplication ni autre opération si elles ne figurent pas dans le cours. Respecte la difficulté demandée. Donne une consigne claire, les données utiles, puis une correction détaillée dans une section séparée intitulée CORRECTION. La réponse doit pouvoir être résolue en appliquant directement la leçon fournie.";
         } else {
-          prompt = correctionImages.length
-            ? "Lis les réponses manuscrites visibles sur les images jointes. Compare chaque réponse à la consigne et au corrigé de référence fourni dans les données de l’élève. Signale clairement les passages illisibles sans les deviner. Corrige question par question, accepte les formulations équivalentes justes, explique les erreurs et ne valide que si les réponses sont suffisamment lisibles et correctes. Termine par une ligne exactement au format RESULTAT: BONNE ou RESULTAT: A_REVOIR. N’accorde jamais la réussite par défaut."
+          prompt = correctionImages.length || videoBase64
+            ? "Lis les réponses manuscrites visibles sur les images ou dans la vidéo jointe. Pour une vidéo, parcours les pages et les réponses montrées dans l’ordre. Compare chaque réponse à la consigne et au corrigé de référence fourni dans les données de l’élève. Signale clairement les passages illisibles ou non visibles sans les deviner. Corrige question par question, accepte les formulations équivalentes justes, explique les erreurs et ne valide que si les réponses sont suffisamment lisibles et correctes. Termine par une ligne exactement au format RESULTAT: BONNE ou RESULTAT: A_REVOIR. N’accorde jamais la réussite par défaut."
             : "Corrige la réponse de l'élève à partir du cours. Explique ce qui est juste, ce qui manque ou est faux, puis donne une réponse modèle. Termine par une ligne exactement au format RESULTAT: BONNE ou RESULTAT: A_REVOIR. N'accorde pas automatiquement la réussite.";
         }
         const languageInstruction = `Réponds exclusivement en ${language}, avec une formulation naturelle et adaptée à un élève. Accepte les réponses courtes et équivalentes lorsqu’elles sont justes ; ne demande une justification que si la consigne l’exige.`;
@@ -206,7 +211,7 @@ export default {
           : `${languageInstruction}\nMatière: ${course}\nDifficulté: ${difficulty}\nCours:\n${source}\n\nTâche: ${prompt}`;
         const parts = task === "extract_course"
           ? [{ text: prompt }, { inlineData: { mimeType, data: imageBase64 } }]
-          : [{ text: userPrompt }, ...(task === "correction" ? correctionImages.map(image => ({ inlineData: { mimeType: image.mimeType, data: image.data } })) : [])];
+          : [{ text: userPrompt }, ...(task === "correction" ? correctionImages.map(image => ({ inlineData: { mimeType: image.mimeType, data: image.data } })) : []), ...(task === "correction" && videoBase64 ? [{ inlineData: { mimeType: videoMimeType, data: videoBase64 } }] : [])];
         const generated = await callGemini({
           contents: [{ role: "user", parts }],
           generationConfig: { temperature: 0.45, maxOutputTokens: task === "flashcards" ? 3600 : 2200 }
