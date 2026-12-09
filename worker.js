@@ -220,14 +220,20 @@ export default {
           let fallbackContent = "";
           let fallbackAnswerKey = "";
           if (task === "worksheet") {
+            const statements = source.split(/(?<=[.!?])\s+/).map(value => value.trim()).filter(value => value.length >= 12);
+            const usable = statements.length ? statements : [source.trim()];
+            const questions = Array.from({ length: questionCount }, (_, index) => {
+              const statement = usable[index % usable.length];
+              const hint = statement.split(/\s+/).slice(0, 5).join(" ");
+              return (index + 1) + ". Explique avec tes propres mots la notion abordée dans ce passage : " + hint + "… Donne un exemple fidèle au cours.";
+            });
             fallbackContent = [
               "FEUILLE D’EXERCICES — " + course, "Difficulté : " + difficulty, "",
-              "Consigne : réponds en utilisant uniquement le cours ci-dessous.", "",
-              "COURS DE RÉFÉRENCE", shortExcerpt, "", "EXERCICES",
-              ...Array.from({ length: questionCount }, (_, index) => (index + 1) + ". Explique une notion précise du cours et donne un exemple fidèle au texte de référence."),
+              "Consigne : réponds aux questions avec tes propres mots.", "",
+              "EXERCICES", ...questions,
               "", "Nom : ____________________    Date : ____________________"
             ].join("\n");
-            fallbackAnswerKey = "Corrigé de secours : les réponses doivent reprendre fidèlement les définitions, notions, relations et exemples explicitement présents dans le cours. Toute réponse doit être vérifiée question par question avant attribution de PR.";
+            fallbackAnswerKey = usable.map((statement, index) => (index + 1) + ". Éléments attendus : " + statement).join("\n");
           } else if (task === "revision" || task === "summary") {
             fallbackContent = [
               (task === "revision" ? "FICHE DE RÉVISION — " : "RÉSUMÉ — ") + course, "",
