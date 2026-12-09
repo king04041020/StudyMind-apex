@@ -239,7 +239,7 @@ export default {
               "1. Explique le sujet avec tes propres mots.",
               "2. Définis les notions clés présentes dans le cours.",
               "3. Donne un exemple tiré du cours."
-            ].join("\\n");
+            ].join("\n");
           } else if (task === "exercise") {
             fallbackContent = [
               "EXERCICE — " + course, "Difficulté : " + difficulty, "",
@@ -250,13 +250,13 @@ export default {
               "3. Donne un exemple fidèle au cours.",
               "4. Résume la méthode ou les étapes présentées.",
               "", "CORRECTION : les réponses doivent reprendre les définitions, explications et exemples du texte de référence."
-            ].join("\\n");
+            ].join("\n");
           } else if (task === "quests") {
             return respond({ error: "Impossible de générer des quêtes fiables pour ces cours pour le moment. Réessaie plus tard.", code: "QUESTS_AI_UNAVAILABLE" }, 503);
           } else if (task === "secret_quest") {
             fallbackContent = JSON.stringify({title:"Défi secret : transmettre la leçon",description:"Explique une notion essentielle sans recopier le cours.",question:"Choisis une notion importante du cours, définis-la et illustre-la avec un exemple tiré de la leçon.",reward:2});
           } else if (task === "flashcards") {
-            const words = source.replace(/\\s+/g, " ").trim().split(" ");
+            const words = source.replace(/\s+/g, " ").trim().split(" ");
             const chunkSize = Math.max(1, Math.ceil(words.length / 5));
             const cards = [];
             for (let i = 0; i < words.length && cards.length < 12; i += chunkSize) {
