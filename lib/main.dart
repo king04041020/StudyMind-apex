@@ -875,8 +875,18 @@ class _KavelyntAppState extends State<KavelyntApp> {
   }
 
   void _openFlashcards(Course course) {
+    final sourceParts = <String>[course.content];
+    for (final chapter in course.chapters) {
+      sourceParts.add(chapter.name);
+      sourceParts.add(chapter.content);
+      for (final point in chapter.subPoints) {
+        sourceParts.add(point.name);
+        sourceParts.add(point.content);
+      }
+    }
+    final source = sourceParts.where((part) => part.trim().isNotEmpty).join('\n\n');
     _navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => FlashcardsPage(
-      course: course.name, courseContent: course.content, language: _language,
+      course: course.name, courseContent: source, language: _language,
     )));
   }
 
