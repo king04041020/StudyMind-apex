@@ -367,10 +367,18 @@ export default {
           let parsed = null;
           if (first >= 0 && last > first) { try { parsed = JSON.parse(cleaned.slice(first, last + 1)); } catch (_) {} }
           if (!parsed || typeof parsed.questions !== "string" || typeof parsed.answerKey !== "string" || !parsed.questions.trim() || !parsed.answerKey.trim()) {
-            return respond({ error: "Le corrigé et les questions n’ont pas pu être séparés correctement. Réessaie.", code: "WORKSHEET_FORMAT_INVALID" }, 502);
+            const statements = source.split(/(?<=[.!?])\s+/).map(value => value.trim()).filter(value => value.length >= 12);
+            const usable = statements.length ? statements : [source.trim()];
+            const questions = Array.from({ length: questionCount }, (_, index) => {
+              const hint = usable[index % usable.length].split(/\s+/).slice(0, 5).join(" ");
+              return (index + 1) + ". Explique avec tes propres mots la notion abordée dans ce passage : " + hint + "… Donne un exemple fidèle au cours.";
+            });
+            content = ["FEUILLE D’EXERCICES — " + course, "Difficulté : " + difficulty, "", "EXERCICES", ...questions, "", "Nom : ____________________    Date : ____________________"].join("\n");
+            worksheetAnswerKey = usable.map((statement, index) => (index + 1) + ". Éléments attendus : " + statement).join("\n");
+          } else {
+            content = parsed.questions.trim();
+            worksheetAnswerKey = parsed.answerKey.trim().slice(0, 12000);
           }
-          content = parsed.questions.trim();
-          worksheetAnswerKey = parsed.answerKey.trim().slice(0, 12000);
         }
         if (task === "flashcards") {
           const cleaned = String(content).replace(/\x60{3}(?:json)?/gi, "").trim();
@@ -379,7 +387,15 @@ export default {
           let parsed = null;
           if (first >= 0 && last > first) { try { parsed = JSON.parse(cleaned.slice(first, last + 1)); } catch (_) {} }
           const cards = Array.isArray(parsed?.cards) ? parsed.cards.filter(card => card && typeof card.front === "string" && card.front.trim() && typeof card.back === "string" && card.back.trim()).slice(0, 20) : [];
-          if (cards.length < 5) return respond({ error: "Les flashcards générées ne sont pas assez fiables. Réessaie.", code: "FLASHCARDS_INVALID_RESPONSE" }, 502);
+          if (cards.length < 5) {
+            const words = source.replace(/\s+/g, " ").trim().split(" ");
+            const chunkSize = Math.max(1, Math.ceil(words.length / 5));
+            for (let i = 0; i < words.length && cards.length < 5; i += chunkSize) {
+              const back = words.slice(i, i + chunkSize).join(" ").trim();
+              if (back.length >= 12) cards.push({ front: "Que faut-il retenir de cette partie du cours ?", back });
+            }
+          }
+          if (cards.length < 5) return respond({ error: "Le cours est trop court pour créer cinq flashcards fiables.", code: "FLASHCARDS_SOURCE_TOO_SHORT" }, 422);
           content = JSON.stringify({ cards: cards.map(card => ({ front: card.front.trim().slice(0, 500), back: card.back.trim().slice(0, 1000) })) });
         }
         // Une correction doit toujours fournir un verdict explicite. En cas de
