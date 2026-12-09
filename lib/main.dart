@@ -2619,6 +2619,7 @@ class WorksheetSubmissionPage extends StatefulWidget {
 
 class _WorksheetSubmissionPageState extends State<WorksheetSubmissionPage> {
   final List<XFile> _photos = [];
+  XFile? _video;
   bool _busy = false;
   String _feedback = '';
 
@@ -2646,6 +2647,7 @@ class _WorksheetSubmissionPageState extends State<WorksheetSubmissionPage> {
         return;
       }
       setState(() {
+        _video = null;
         _photos.addAll(selected);
         _feedback = '';
       });
@@ -2654,8 +2656,34 @@ class _WorksheetSubmissionPageState extends State<WorksheetSubmissionPage> {
     }
   }
 
+  Future<void> _pickVideo() async {
+    try {
+      final source = await showModalBottomSheet<ImageSource>(
+        context: context,
+        builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.video_library_outlined), title: const KText('Choisir une vidéo'), onTap: () => Navigator.pop(ctx, ImageSource.gallery)),
+          ListTile(leading: const Icon(Icons.videocam_outlined), title: const KText('Filmer mes réponses'), onTap: () => Navigator.pop(ctx, ImageSource.camera)),
+        ])),
+      );
+      if (source == null) return;
+      final selected = await ImagePicker().pickVideo(
+        source: source,
+        maxDuration: const Duration(seconds: 90),
+        preferredCameraDevice: CameraDevice.rear,
+      );
+      if (selected == null || !mounted) return;
+      setState(() {
+        _photos.clear();
+        _video = selected;
+        _feedback = '';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _feedback = 'Sélection vidéo impossible : $error');
+    }
+  }
+
   Future<void> _submit() async {
-    if (_busy || _photos.isEmpty) return;
+    if (_busy || (_photos.isEmpty && _video == null)) return;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       setState(() => _feedback = 'Connecte-toi pour envoyer tes réponses.');
@@ -2675,6 +2703,16 @@ class _WorksheetSubmissionPageState extends State<WorksheetSubmissionPage> {
         }
         images.add({'mimeType': file.mimeType ?? 'image/jpeg', 'data': base64Encode(bytes)});
       }
+      String? videoBase64;
+      String? videoMimeType;
+      if (_video != null) {
+        final videoBytes = await _video!.readAsBytes();
+        if (videoBytes.isEmpty || videoBytes.length > 12 * 1024 * 1024) {
+          throw Exception('La vidéo doit faire au maximum 12 Mo. Essaie une vidéo plus courte.');
+        }
+        videoBase64 = base64Encode(videoBytes);
+        videoMimeType = _video!.mimeType ?? 'video/mp4';
+      }
       final response = await http.post(
         Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate'),
         headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
@@ -2683,10 +2721,12 @@ class _WorksheetSubmissionPageState extends State<WorksheetSubmissionPage> {
           'course': widget.course.name,
           'text': widget.course.content,
           'language': widget.language,
-          'answer': 'CORRIGÉ DE RÉFÉRENCE PRIVÉ :\n${widget.answerKey}\n\nL’élève a répondu sur les images jointes. Corrige chaque question en comparant aux réponses attendues. Signale toute partie illisible.',
+          'answer': 'CORRIGÉ DE RÉFÉRENCE PRIVÉ :\n${widget.answerKey}\n\nL’élève a répondu sur les images ou la vidéo jointe. Corrige chaque question en comparant aux réponses attendues. Signale toute partie illisible.',
           'images': images,
+          if (videoBase64 != null) 'videoBase64': videoBase64,
+          if (videoMimeType != null) 'videoMimeType': videoMimeType,
         }),
-      ).timeout(const Duration(seconds: 150));
+      ).timeout(const Duration(seconds: 180));
       Map<String, dynamic> data;
       try {
         final decoded = jsonDecode(response.body);
@@ -2717,6 +2757,14 @@ class _WorksheetSubmissionPageState extends State<WorksheetSubmissionPage> {
       const SizedBox(height: 14),
       OutlinedButton.icon(onPressed: _busy ? null : _pickPhotos, icon: const Icon(Icons.add_a_photo_outlined), label: const KText('Ajouter les photos de mes réponses')),
       const SizedBox(height: 8),
+      OutlinedButton.icon(onPressed: _busy ? null : _pickVideo, icon: const Icon(Icons.video_library_outlined), label: const KText('Envoyer une vidéo de mes réponses')),
+      const SizedBox(height: 8),
+      if (_video != null) ListTile(
+        leading: const Icon(Icons.video_file_outlined, color: systemBlue),
+        title: Text(_video!.name),
+        subtitle: const KText('Vidéo sélectionnée • maximum 90 secondes et 12 Mo'),
+        trailing: IconButton(icon: const Icon(Icons.close), onPressed: _busy ? null : () => setState(() => _video = null)),
+      ),
       if (_photos.isNotEmpty) ...[
         KText('${_photos.length} page(s) sélectionnée(s)'),
         ..._photos.asMap().entries.map((entry) => ListTile(
