@@ -183,7 +183,10 @@ class _FlashcardReviewPage extends StatefulWidget {
 }
 
 class _FlashcardReviewPageState extends State<_FlashcardReviewPage> {
-  late final List<Map<String, dynamic>> _cards = widget.initialCards;
+  late final List<Map<String, dynamic>> _cards = widget.initialCards.where((card) {
+    final due = DateTime.tryParse(card['dueAt']?.toString() ?? '');
+    return due == null || !due.isAfter(DateTime.now().toUtc());
+  }).toList();
   int _index = 0;
   bool _revealed = false;
   bool _saving = false;
@@ -199,7 +202,7 @@ class _FlashcardReviewPageState extends State<_FlashcardReviewPage> {
     final card = _cards[_index];
     final streak = knewIt ? ((card['successStreak'] as num?)?.toInt() ?? 0) + 1 : 0;
     final previousInterval = (card['intervalDays'] as num?)?.toInt() ?? 0;
-    final interval = knewIt ? (streak == 1 ? 1 : streak == 2 ? 3 : streak == 3 ? 7 : (previousInterval * 2).clamp(14, 60)) : 1;
+    final interval = knewIt ? (streak == 1 ? 1 : streak == 2 ? 3 : streak == 3 ? 7 : (previousInterval * 2).clamp(14, 60).toInt()) : 1;
     card['successStreak'] = streak;
     card['intervalDays'] = interval;
     card['seen'] = true;
@@ -228,7 +231,7 @@ class _FlashcardReviewPageState extends State<_FlashcardReviewPage> {
                 const SizedBox(height: 12),
                 const Text('Session terminée !', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 8),
-                Text('Il reste $_dueCount cartes à réviser maintenant.'),
+                Text(_cards.isEmpty ? 'Aucune carte à réviser maintenant. Reviens à la prochaine échéance.' : 'Il reste $_dueCount cartes à réviser maintenant.'),
                 const SizedBox(height: 18),
                 FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Terminer')),
               ]))
