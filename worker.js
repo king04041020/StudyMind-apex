@@ -162,6 +162,7 @@ export default {
         const answer = String(body.answer || "").trim().slice(0, 6000);
         const imageBase64 = String(body.imageBase64 || "");
         const mimeType = String(body.mimeType || "image/jpeg");
+        const correctionImages = Array.isArray(body.images) ? body.images.filter(item => item && typeof item.data === "string" && typeof item.mimeType === "string").slice(0, 8) : [];
         const allowed = ["revision", "exercise", "worksheet", "extract_course", "correction", "summary", "quests", "secret_quest", "quest_validation", "flashcards"];
         if (!allowed.includes(task)) return respond({ error: "Type de génération inconnu." }, 400);
         if (task === "extract_course") {
@@ -175,7 +176,7 @@ export default {
         if (task === "extract_course") {
           prompt = "Lis fidèlement cette photo de cours. Transcris le texte lisible en conservant titres, définitions, exemples, formules et listes. N'invente pas les parties floues. Commence par TITRE: suivi d'un titre court, puis le cours transcrit. Indique [passage illisible] si nécessaire. Réponds en français.";
         } else if (task === "worksheet") {
-          prompt = "Crée exactement " + questionCount + " exercices de difficulté " + difficulty + ", strictement fondés sur le cours. Numérote chaque question, varie les formats, laisse de la place pour les réponses et n’ajoute aucune notion non étudiée. Termine par une section CORRIGÉ séparée avec les réponses et de brèves explications. Pas de texte de conversation.";
+          prompt = "Crée exactement " + questionCount + " exercices de difficulté " + difficulty + ", strictement fondés sur le cours. Numérote les questions, varie les formats, laisse de la place pour répondre et n’ajoute aucune notion non étudiée. Réponds uniquement en JSON valide, sans Markdown, avec deux champs : questions (texte destiné à être imprimé par l’élève, sans aucune réponse ni corrigé) et answerKey (corrigé détaillé privé, avec les réponses attendues et critères de correction). Ne place jamais le corrigé dans questions.";
         } else if (task === "quests") {
           prompt = "Génère exactement 6 quêtes pédagogiques : 3 principales et 3 secondaires. Chaque quête doit porter sur une matière précise parmi cette liste autorisée : " + JSON.stringify(allowedCourseNames) + ". Le champ course doit reprendre exactement le nom d’une matière de cette liste. Utilise uniquement le passage MATIÈRE EXACTE correspondant et ne mélange jamais deux matières dans une même quête. Chaque consigne doit vérifier une notion réellement présente dans le contenu de la matière indiquée. Réponds uniquement en JSON valide : {\"quests\":[{\"id\":\"id-stable\",\"title\":\"...\",\"description\":\"...\",\"course\":\"nom exact de la matière\",\"type\":\"Principale ou Secondaire\",\"reward\":5}]}. Les quêtes doivent être concrètes, variées et réalisables par un élève.";
         } else if (task === "secret_quest") {
@@ -184,14 +185,22 @@ export default {
           prompt = 'Transforme le cours en 12 flashcards de mémorisation. Chaque carte doit poser une question précise sur une notion réellement présente dans le cours et donner une réponse courte, exacte et autonome. Évite les doublons et les questions vagues. Réponds uniquement en JSON valide, sans Markdown, au format : {"cards":[{"front":"Question","back":"Réponse"}]}. Produis entre 8 et 12 cartes.';
         } else if (task === "quest_validation") {
           prompt = "Évalue la réponse de l’élève à la quête décrite dans son message. Vérifie précisément qu’elle répond à l’objectif et s’appuie sur le contenu du cours. Une affirmation vague, une réponse vide, une répétition de la consigne ou une preuve insuffisante ne valide pas la quête. Donne exactement une seule ligne de verdict, tout à la fin de ta réponse : RESULTAT: BONNE si la réponse démontre réellement la compréhension, sinon RESULTAT: A_REVOIR. N'écris jamais les deux verdicts. Donne une explication courte et une piste pour progresser. N’accorde jamais la réussite par défaut.";
-        } else if (task === "revision" || task === "summary") {
+        } else if (task === "flashcards") {
+            const chunks = source.split(/(?<=[.!?;])\\s+|\\n+/).map(value => value.trim()).filter(value => value.length >= 12);
+            const units = chunks.length >= 5 ? chunks : (source.match(/.{1,150}(?:\\s|$)/g) || []).map(value => value.trim()).filter(value => value.length >= 12);
+            const cards = units.slice(0, 12).map((value, index) => ({ front: "Que faut-il retenir de l’idée " + (index + 1) + " du cours ?", back: value }));
+            while (cards.length < 5 && source.trim().length >= 20) cards.push({ front: "Explique cette notion du cours : " + (cards.length + 1), back: source.trim().slice(cards.length * 60, (cards.length + 1) * 60) || source.trim().slice(0, 300) });
+            fallbackContent = JSON.stringify({ cards });
+          } else if (task === "revision" || task === "summary") {
           prompt = task === "revision"
             ? "Crée une fiche de révision complète et pédagogique avec titre, objectifs, notions clés, définitions, explications, exemples et mini-récapitulatif."
             : "Fais un résumé fidèle, clair et structuré du cours avec les idées essentielles.";
         } else if (task === "exercise") {
           prompt = "Crée un exercice original strictement limité aux notions réellement expliquées dans le cours fourni. Avant de rédiger, identifie le sujet précis de la leçon et reste dans ce sujet : ne mélange jamais avec d’autres chapitres de la même matière et n’introduis aucune notion non enseignée. Pour un cours de mathématiques sur l’addition des nombres ronds, propose uniquement des additions de nombres ronds adaptées au niveau du cours (par exemple dizaines ou centaines rondes) : aucun x, aucune inconnue, aucune équation, aucune multiplication ni autre opération si elles ne figurent pas dans le cours. Respecte la difficulté demandée. Donne une consigne claire, les données utiles, puis une correction détaillée dans une section séparée intitulée CORRECTION. La réponse doit pouvoir être résolue en appliquant directement la leçon fournie.";
         } else {
-          prompt = "Corrige la réponse de l'élève à partir du cours. Explique ce qui est juste, ce qui manque ou est faux, puis donne une réponse modèle. Termine par une ligne exactement au format RESULTAT: BONNE ou RESULTAT: A_REVOIR. N'accorde pas automatiquement la réussite.";
+          prompt = correctionImages.length
+            ? "Lis les réponses manuscrites visibles sur les images jointes. Compare chaque réponse à la consigne et au corrigé de référence fourni dans les données de l’élève. Signale clairement les passages illisibles sans les deviner. Corrige question par question, accepte les formulations équivalentes justes, explique les erreurs et ne valide que si les réponses sont suffisamment lisibles et correctes. Termine par une ligne exactement au format RESULTAT: BONNE ou RESULTAT: A_REVOIR. N’accorde jamais la réussite par défaut."
+            : "Corrige la réponse de l'élève à partir du cours. Explique ce qui est juste, ce qui manque ou est faux, puis donne une réponse modèle. Termine par une ligne exactement au format RESULTAT: BONNE ou RESULTAT: A_REVOIR. N'accorde pas automatiquement la réussite.";
         }
         const languageInstruction = `Réponds exclusivement en ${language}, avec une formulation naturelle et adaptée à un élève. Accepte les réponses courtes et équivalentes lorsqu’elles sont justes ; ne demande une justification que si la consigne l’exige.`;
         const userPrompt = task === "correction" || task === "quest_validation"
@@ -199,7 +208,7 @@ export default {
           : `${languageInstruction}\nMatière: ${course}\nDifficulté: ${difficulty}\nCours:\n${source}\n\nTâche: ${prompt}`;
         const parts = task === "extract_course"
           ? [{ text: prompt }, { inlineData: { mimeType, data: imageBase64 } }]
-          : [{ text: userPrompt }];
+          : [{ text: userPrompt }, ...(task === "correction" ? correctionImages.map(image => ({ inlineData: { mimeType: image.mimeType, data: image.data } })) : [])];
         const generated = await callGemini({
           contents: [{ role: "user", parts }],
           generationConfig: { temperature: 0.45, maxOutputTokens: task === "flashcards" ? 3600 : 2200 }
@@ -211,15 +220,16 @@ export default {
           const excerpt = source.replace(/\\s+/g, " ").trim();
           const shortExcerpt = excerpt.length > 900 ? excerpt.slice(0, 900) + "…" : excerpt;
           let fallbackContent = "";
+          let fallbackAnswerKey = "";
           if (task === "worksheet") {
             fallbackContent = [
               "FEUILLE D’EXERCICES — " + course, "Difficulté : " + difficulty, "",
               "Consigne : réponds en utilisant uniquement le cours ci-dessous.", "",
               "COURS DE RÉFÉRENCE", shortExcerpt, "", "EXERCICES",
-              ...Array.from({ length: questionCount }, (_, index) => (index + 1) + ". Réponds à une question précise en utilisant uniquement les notions et exemples du cours de référence."),
-              "", "CORRIGÉ — éléments attendus",
-              "Les réponses doivent reprendre fidèlement les définitions, notions, relations et exemples du cours de référence, sans ajouter de notion extérieure."
+              ...Array.from({ length: questionCount }, (_, index) => (index + 1) + ". Explique une notion précise du cours et donne un exemple fidèle au texte de référence."),
+              "", "Nom : ____________________    Date : ____________________"
             ].join("\\n");
+            fallbackAnswerKey = "Corrigé de secours : les réponses doivent reprendre fidèlement les définitions, notions, relations et exemples explicitement présents dans le cours. Toute réponse doit être vérifiée question par question avant attribution de PR.";
           } else if (task === "revision" || task === "summary") {
             fallbackContent = [
               (task === "revision" ? "FICHE DE RÉVISION — " : "RÉSUMÉ — ") + course, "",
@@ -252,6 +262,7 @@ export default {
           }
           if (fallbackContent) {
             console.warn("Kavelynt local educational fallback used", task, generated.status, generated.model);
+            if (task === "worksheet") return respond({ content: fallbackContent, answerKey: fallbackAnswerKey, model: "local-fallback", fallback: true });
             return respond({ content: fallbackContent, model: "local-fallback", fallback: true });
           }
         }
@@ -323,6 +334,19 @@ export default {
             });
           }
         }
+        let worksheetAnswerKey = "";
+        if (task === "worksheet") {
+          const cleaned = String(content).replace(/\\x60{3}(?:json)?/gi, "").trim();
+          const first = cleaned.indexOf("{");
+          const last = cleaned.lastIndexOf("}");
+          let parsed = null;
+          if (first >= 0 && last > first) { try { parsed = JSON.parse(cleaned.slice(first, last + 1)); } catch (_) {} }
+          if (!parsed || typeof parsed.questions !== "string" || typeof parsed.answerKey !== "string" || !parsed.questions.trim() || !parsed.answerKey.trim()) {
+            return respond({ error: "Le corrigé et les questions n’ont pas pu être séparés correctement. Réessaie.", code: "WORKSHEET_FORMAT_INVALID" }, 502);
+          }
+          content = parsed.questions.trim();
+          worksheetAnswerKey = parsed.answerKey.trim().slice(0, 12000);
+        }
         if (task === "flashcards") {
           const cleaned = String(content).replace(/\x60{3}(?:json)?/gi, "").trim();
           const first = cleaned.indexOf("{");
@@ -346,7 +370,7 @@ export default {
           content = content.replace(/^RESULTAT\s*:\s*(?:BONNE|A_REVOIR)\s*$/gim, "").trimEnd();
           content += "\nRESULTAT: " + verdict;
         }
-        return respond({ content, model: generated.model });
+        return respond({ content, ...(task === "worksheet" ? { answerKey: worksheetAnswerKey } : {}), model: generated.model });
       }
       const message = String(body.message || "").trim();
       const requestedMode = String(body.mode || "KING").toUpperCase();
