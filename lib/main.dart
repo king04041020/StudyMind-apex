@@ -1890,6 +1890,7 @@ class _CoursesPageState extends State<_CoursesPage> {
     padding: const EdgeInsets.all(18),
     children: [
       _pageHeader('BIBLIOTHÈQUE', 'Tes espaces de connaissances'),
+      if (widget.isPremium) const Padding(padding: EdgeInsets.only(top: 6), child: KText('MODE PREMIUM ACTIF • FONDATEUR', style: TextStyle(color: kavelyntGold, fontWeight: FontWeight.w900, fontSize: 11))),
       const SizedBox(height: 14),
       Row(children: [
         Expanded(child: FilledButton.icon(onPressed: widget.onAdd, icon: const Icon(Icons.add), label: const KText('Créer une matière'))),
@@ -2843,7 +2844,7 @@ class _ProfilePage extends StatelessWidget {
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [const Icon(Icons.workspace_premium, color: kavelyntGold), const SizedBox(width: 8), const Expanded(child: KText('KAVELYNT PREMIUM', style: TextStyle(fontWeight: FontWeight.w900, color: kavelyntGold))), Text(isPremium ? 'ACTIF' : 'FREE', style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white70))]),
             const SizedBox(height: 8),
-            const KText('Plus de possibilités pour réviser : quotas augmentés, outils avancés et personnalisation. Les paiements et abonnements réels ne sont pas activés dans cette version.', style: TextStyle(color: Colors.white70, fontSize: 12)),
+            const KText('Mode Premium de test : aperçu des avantages prévus. Les quotas Premium complets et les paiements réels ne sont pas encore activés dans cette compilation.', style: TextStyle(color: Colors.white70, fontSize: 12)),
             if (isFounder) SwitchListTile(contentPadding: EdgeInsets.zero, title: const KText('Mode de test fondateur'), subtitle: const KText('Basculer gratuitement entre Free et Premium sur ton compte.'), value: isPremium, onChanged: (value) async { try { await onFounderPremiumChanged(value); } catch (error) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Modification impossible : $error'))); } }),
           ]))),
           const SizedBox(height: 12),
