@@ -1,6 +1,6 @@
 # KAVELYNT — Cahier des charges produit
 
-Dernière mise à jour : 3 décembre 2026
+Dernière mise à jour : 9 décembre 2026
 
 ## 1. Vision et identité
 
@@ -207,3 +207,174 @@ L'APK Android et le site Web sont deux interfaces du même compte KAVELYNT, jama
 Le pseudo, la photo, le rang, les PR, le Gardien, ses éléments, son niveau, ses compétences, les tirages, les quêtes, les cours, les fiches, les exercices, les conversations IA, les codes et les historiques doivent être identiques sur les deux plateformes. Une modification effectuée sur le Web doit apparaître sur Android, et inversement, sans action manuelle de transfert. Les changements hors ligne sont mis en attente puis synchronisés au retour du réseau, sans écraser les modifications concurrentes.
 
 La recette finale doit vérifier au minimum : modification du rang sur Android puis lecture sur le Web ; évolution du Gardien sur le Web puis lecture sur Android ; création et validation d'un code sur une plateforme puis vérification sur l'autre. La synchronisation n'est pas déclarée validée avant ces tests croisés.
+
+
+## 18. KAVELYNT ARENA — combats entre Gardiens
+
+### Vision
+
+KAVELYNT ARENA relie les efforts éducatifs à une compétition stratégique : les révisions et les exercices vérifiés permettent de gagner de l'énergie ; cette énergie sert à participer aux combats entre équipes de Gardiens. Le système doit encourager l'apprentissage réel sans favoriser le paiement ni les activités répétitives artificielles.
+
+### Équipe de combat
+
+- Chaque combattant aligne exactement 3 créatures dans son équipe.
+- Les créatures proviennent du système de Gardiens existant : Dragon, Phénix et Griffon, avec leurs éléments et caractéristiques.
+- Les statistiques de combat comprennent au minimum attaque, défense, vitesse, magie et endurance.
+- Les espèces, éléments, compétences et choix tactiques doivent avoir des effets lisibles et équilibrés. La rareté ne doit pas garantir automatiquement la victoire.
+- Les créatures restent des compagnons évolutifs ; le système de combat ne remplace pas leur rôle d'accompagnement.
+
+### Énergie
+
+- L'énergie se gagne principalement par les révisions, les exercices réellement réussis et les quêtes éducatives vérifiées.
+- Une activité ne peut donner sa récompense qu'une seule fois lorsque celle-ci est conçue comme une récompense unique.
+- Les gains sont calculés et validés côté serveur, avec plafonds et contrôles anti-farming à définir lors de l'équilibrage.
+- L'énergie dépensée pour un combat a un coût variable selon le type de combat. Les coûts exacts et les différents formats seront définis avant l'implémentation.
+- Le client ne peut ni créer ni modifier directement son énergie. Les opérations de dépense doivent être atomiques afin d'empêcher les doubles combats ou les doubles dépenses.
+- Aucun achat d'énergie ne doit donner un avantage compétitif.
+
+### Déroulement hybride des combats
+
+Le mode choisi est hybride :
+1. Avant le combat, le joueur compose son équipe de 3 créatures, consulte les informations autorisées sur l'adversaire et choisit une approche tactique.
+2. Le joueur prépare sa stratégie et ses choix de compétences/formation.
+3. Le combat se déroule automatiquement selon les statistiques, éléments, compétences, vitesse et stratégie sélectionnée.
+4. Le serveur calcule le résultat, enregistre le journal du combat et met à jour les points.
+
+Les résultats ne doivent jamais être décidés uniquement par le client. Les règles doivent être reproductibles, contrôlables et protégées contre la manipulation.
+
+### Points de combat et défaites
+
+- Les points de combat (PC) sont distincts des points de réussite éducatifs (PR) et de l'énergie.
+- Les victoires font progresser le score compétitif selon un barème à définir.
+- Une défaite entraîne une petite perte de PC, selon un barème à définir et avec un plancher empêchant un score négatif injustifié.
+- Le calcul doit tenir compte de l'écart de niveau entre adversaires pour limiter les abus et les combats arrangés.
+- Les PR ne sont jamais retirés à cause d'une défaite en Arena.
+
+### Classements et saisons mensuelles
+
+- Les saisons compétitives durent un mois.
+- Un classement de saison mesure les performances obtenues pendant le mois et détermine les joueurs éligibles aux récompenses de fin de saison.
+- Décision explicite : aucune réinitialisation du total permanent de points de combat. Les PC cumulés sur le compte sont conservés d'une saison à l'autre.
+- Pour préserver l'équité des saisons mensuelles, conserver séparément le score obtenu pendant chaque saison, l'archiver à la clôture et ouvrir un nouveau compteur saisonnier pour le mois suivant. Cette ouverture ne supprime ni ne réduit le total permanent.
+- Conserver l'historique des saisons, les positions finales, les résultats et les récompenses.
+- Afficher distinctement le classement mensuel et le total permanent afin de ne pas les confondre.
+
+### Récompenses du Top 100
+
+- Seuls les 100 premiers du classement mensuel sont éligibles au tirage au sort de créatures de fin de saison.
+- Les modalités, le nombre de gagnants, les probabilités et les créatures disponibles doivent être annoncés clairement avant le tirage.
+- Le tirage doit être gratuit, vérifiable, journalisé et exécuté côté serveur ; aucune dépense d'argent ni achat de ticket ne donne accès à une meilleure chance.
+- Prévoir une protection contre les comptes multiples, les combats arrangés et les comportements artificiels visant à entrer dans le Top 100.
+- Les joueurs hors Top 100 conservent leur progression et peuvent participer à la saison suivante ; les récompenses de participation éventuelles restent à définir.
+
+### Sécurité et anti-triche
+
+- Valider côté serveur les gains et dépenses d'énergie, la composition autorisée des équipes, les combats, les résultats, les PC et les récompenses.
+- Empêcher la réutilisation d'une même transaction de combat et les doubles attributions.
+- Conserver un historique horodaté des combats et des changements de classement.
+- Détecter les combats répétés entre mêmes comptes, les résultats anormaux et les tentatives de manipulation.
+- Prévoir des limites raisonnables de combat et des mécanismes de signalement/révision.
+- Ne pas pénaliser les PR ni la progression éducative en cas de défaite.
+
+### Écrans Arena
+
+Prévoir un onglet ARENA avec : Combattre, Mes créatures/Équipe, Énergie et historique, Classement, Saison en cours, Résultats et historique des saisons.
+
+### Paramètres restant à équilibrer
+
+Les valeurs exactes des gains d'énergie, coûts variables des combats, barèmes de PC gagnés/perdus, plafonds quotidiens, règles de matchmaking, capacités et raretés, nombre de gagnants du tirage et probabilités de récompense restent à définir et tester avant développement.
+
+## 19. KAVELYNT PREMIUM — première version
+
+### Formules et avantages
+
+KAVELYNT propose une formule gratuite et une formule PREMIUM. PREMIUM comprend :
+
+**IA et assistance**
+- Un quota très élevé de messages IA.
+- Des réponses IA prioritaires et plus rapides.
+- Une mémoire et une personnalisation avancées de l'assistant.
+- La conversation vocale avec l'IA.
+- Une analyse plus poussée des documents et images.
+
+**Révisions et apprentissage**
+- Des quotas augmentés de génération de fiches et d'exercices.
+- Des téléchargements PDF supplémentaires.
+- Des corrections détaillées et expliquées.
+- Des plans de révision personnalisés.
+- Des quiz et examens blancs personnalisés.
+
+**Personnalisation**
+- Des thèmes visuels exclusifs.
+- Des avatars et apparences exclusifs.
+- Des effets visuels de profil et de rang.
+- La personnalisation visuelle du Gardien.
+- Des cadres et badges PREMIUM sur le profil.
+
+**Confort et stockage**
+- La consultation hors ligne de certaines fiches.
+- Un espace de stockage supplémentaire.
+- Une synchronisation et une sauvegarde avancées.
+- Une expérience sans publicité si des publicités sont proposées dans l'application.
+
+**Statistiques et progression**
+- Des statistiques détaillées de progression.
+- Un historique avancé des révisions.
+- La détection des points faibles scolaires.
+- Des recommandations intelligentes de révision.
+- Un calendrier de révision intelligent.
+
+**Communauté — phase ultérieure**
+- Un badge PREMIUM dans la communauté.
+- Un profil communautaire personnalisable.
+- Des thèmes de conversation exclusifs.
+Ces trois avantages ne seront activés qu'après la mise en service de l'espace communautaire.
+
+### Quotas de génération
+
+Les générations PREMIUM ne sont pas illimitées. Les quotas sont multipliés par cinq par rapport à la formule gratuite :
+
+| Fonctionnalité | Gratuit | PREMIUM |
+|---|---:|---:|
+| Fiches complètes par chapitre | 3 | 15 |
+| Fiches par sous-point | 2 | 10 |
+| Générations d'exercices par chapitre | 3 | 15 |
+| Téléchargements PDF par chapitre | 3 | 15 |
+| Générations de quêtes personnalisées par semaine | 3 | 15 |
+
+Les compteurs restent distincts et attachés à leur chapitre, sous-point ou période. Le serveur applique et vérifie les quotas ; l'interface seule ne peut pas les contourner.
+
+### Prix et modalités
+
+| Durée | Prix de référence |
+|---|---:|
+| Hebdomadaire | 4,99 EUR ou USD |
+| Mensuelle | 9,99 EUR ou USD |
+| Annuelle | 29,99 EUR ou USD |
+
+Devises prévues : EUR, USD et CDF. Les montants exacts en CDF et les règles de conversion/régionalisation restent à valider avant toute facturation.
+
+Moyens de paiement prévus :
+- RDC : M-Pesa et Orange Money.
+- France : Visa, Mastercard et Google Pay.
+
+Les trois durées proposent au choix le renouvellement automatique ou le renouvellement manuel. L'utilisateur peut annuler à tout moment. Prévoir la gestion des paiements échoués, les remboursements selon des conditions clairement affichées, l'historique des paiements et les reçus.
+
+Un essai gratuit de 4 jours est prévu une seule fois par compte. Le serveur doit empêcher la répétition de l'essai, y compris après annulation ou expiration. Les conditions de fin d'essai, l'existence éventuelle d'un renouvellement automatique, le moyen de paiement requis et toute date de prélèvement doivent être expliqués clairement avant activation ; aucune facturation surprise.
+
+### Contrôle fondateur
+
+Le compte fondateur dispose d'un contrôle PREMIUM de test et de gestion :
+- Le fondateur peut passer librement son propre compte de Gratuit à PREMIUM et de PREMIUM à Gratuit.
+- Ce changement est gratuit, sans paiement, sans essai et sans échéance.
+- Il peut activer ou désactiver les droits PREMIUM pour tester les deux expériences.
+- Cette dérogation est strictement réservée à l'identité fondatrice vérifiée côté serveur ; elle ne doit pas être activable par un champ de profil, un paramètre client ou une requête utilisateur ordinaire.
+- Les changements sont journalisés. Ils ne créent ni transaction ni abonnement payant et ne doivent pas être accessibles aux autres utilisateurs.
+
+### Équité et protections
+
+PREMIUM ne doit pas être pay-to-win : aucun avantage d'abonnement ne doit acheter de l'énergie Arena, des points de combat, des chances de tirage supérieures ou une puissance compétitive directe. Les avantages communautaires restent soumis aux règles de sécurité et de modération. Les limites de coût, d'abus, de stockage et d'utilisation IA doivent être appliquées côté serveur.
+
+### Éléments à finaliser avant activation commerciale
+
+Valider les prix exacts en CDF, les prestataires de paiement réellement disponibles, les règles fiscales et de remboursement, les conditions d'essai et de renouvellement, les textes légaux et les exigences des boutiques d'applications. Ne pas activer de paiement réel tant que ces éléments et les tests serveur ne sont pas validés.
