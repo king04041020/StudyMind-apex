@@ -162,11 +162,21 @@ export default {
         const answer = String(body.answer || "").trim().slice(0, 6000);
         const imageBase64 = String(body.imageBase64 || "");
         const mimeType = String(body.mimeType || "image/jpeg");
+        const correctionImages = Array.isArray(body.images) ? body.images.filter(item => item && typeof item.data === "string" && typeof item.mimeType === "string").slice(0, 8) : [];
+        const videoBase64 = String(body.videoBase64 || "");
+        const videoMimeType = String(body.videoMimeType || "video/mp4");
         const allowed = ["revision", "exercise", "worksheet", "extract_course", "correction", "summary", "quests", "secret_quest", "quest_validation", "flashcards"];
         if (!allowed.includes(task)) return respond({ error: "Type de génération inconnu." }, 400);
         if (task === "extract_course") {
           if (!imageBase64 || imageBase64.length > 11_000_000 || !["image/jpeg", "image/png", "image/webp", "image/heic"].includes(mimeType)) {
             return respond({ error: "Photo invalide ou trop volumineuse (8 Mo maximum)." }, 400);
+          }
+        } else if (task === "correction" && (correctionImages.length || videoBase64)) {
+          if (correctionImages.some(image => image.data.length > 7_000_000 || !["image/jpeg", "image/png", "image/webp"].includes(image.mimeType))) {
+            return respond({ error: "Une image de réponse est invalide ou trop volumineuse (5 Mo maximum)." }, 400);
+          }
+          if (videoBase64 && (videoBase64.length > 18_000_000 || !["video/mp4", "video/quicktime"].includes(videoMimeType))) {
+            return respond({ error: "La vidéo doit être au format MP4/MOV et faire au maximum 12 Mo." }, 400);
           }
         } else if (source.length < 20) {
           return respond({ error: "Ajoute d'abord le contenu du cours (au moins 20 caractères)." }, 400);
@@ -175,7 +185,7 @@ export default {
         if (task === "extract_course") {
           prompt = "Lis fidèlement cette photo de cours. Transcris le texte lisible en conservant titres, définitions, exemples, formules et listes. N'invente pas les parties floues. Commence par TITRE: suivi d'un titre court, puis le cours transcrit. Indique [passage illisible] si nécessaire. Réponds en français.";
         } else if (task === "worksheet") {
-          prompt = "Crée exactement " + questionCount + " exercices de difficulté " + difficulty + ", strictement fondés sur le cours. Numérote chaque question, varie les formats, laisse de la place pour les réponses et n’ajoute aucune notion non étudiée. Termine par une section CORRIGÉ séparée avec les réponses et de brèves explications. Pas de texte de conversation.";
+          prompt = "Crée exactement " + questionCount + " exercices de difficulté " + difficulty + ", strictement fondés sur le cours. Numérote les questions, varie les formats, laisse de la place pour répondre et n’ajoute aucune notion non étudiée. Réponds uniquement en JSON valide, sans Markdown, avec deux champs : questions (texte destiné à être imprimé par l’élève, sans aucune réponse ni corrigé) et answerKey (corrigé détaillé privé, avec les réponses attendues et critères de correction). Ne place jamais le corrigé dans questions.";
         } else if (task === "quests") {
           prompt = "Génère exactement 6 quêtes pédagogiques : 3 principales et 3 secondaires. Chaque quête doit porter sur une matière précise parmi cette liste autorisée : " + JSON.stringify(allowedCourseNames) + ". Le champ course doit reprendre exactement le nom d’une matière de cette liste. Utilise uniquement le passage MATIÈRE EXACTE correspondant et ne mélange jamais deux matières dans une même quête. Chaque consigne doit vérifier une notion réellement présente dans le contenu de la matière indiquée. Réponds uniquement en JSON valide : {\"quests\":[{\"id\":\"id-stable\",\"title\":\"...\",\"description\":\"...\",\"course\":\"nom exact de la matière\",\"type\":\"Principale ou Secondaire\",\"reward\":5}]}. Les quêtes doivent être concrètes, variées et réalisables par un élève.";
         } else if (task === "secret_quest") {
@@ -191,7 +201,9 @@ export default {
         } else if (task === "exercise") {
           prompt = "Crée un exercice original strictement limité aux notions réellement expliquées dans le cours fourni. Avant de rédiger, identifie le sujet précis de la leçon et reste dans ce sujet : ne mélange jamais avec d’autres chapitres de la même matière et n’introduis aucune notion non enseignée. Pour un cours de mathématiques sur l’addition des nombres ronds, propose uniquement des additions de nombres ronds adaptées au niveau du cours (par exemple dizaines ou centaines rondes) : aucun x, aucune inconnue, aucune équation, aucune multiplication ni autre opération si elles ne figurent pas dans le cours. Respecte la difficulté demandée. Donne une consigne claire, les données utiles, puis une correction détaillée dans une section séparée intitulée CORRECTION. La réponse doit pouvoir être résolue en appliquant directement la leçon fournie.";
         } else {
-          prompt = "Corrige la réponse de l'élève à partir du cours. Explique ce qui est juste, ce qui manque ou est faux, puis donne une réponse modèle. Termine par une ligne exactement au format RESULTAT: BONNE ou RESULTAT: A_REVOIR. N'accorde pas automatiquement la réussite.";
+          prompt = correctionImages.length || videoBase64
+            ? "Lis les réponses manuscrites visibles sur les images ou dans la vidéo jointe. Pour une vidéo, parcours les pages et les réponses montrées dans l’ordre. Compare chaque réponse à la consigne et au corrigé de référence fourni dans les données de l’élève. Signale clairement les passages illisibles ou non visibles sans les deviner. Corrige question par question, accepte les formulations équivalentes justes, explique les erreurs et ne valide que si les réponses sont suffisamment lisibles et correctes. Termine par une ligne exactement au format RESULTAT: BONNE ou RESULTAT: A_REVOIR. N’accorde jamais la réussite par défaut."
+            : "Corrige la réponse de l'élève à partir du cours. Explique ce qui est juste, ce qui manque ou est faux, puis donne une réponse modèle. Termine par une ligne exactement au format RESULTAT: BONNE ou RESULTAT: A_REVOIR. N'accorde pas automatiquement la réussite.";
         }
         const languageInstruction = `Réponds exclusivement en ${language}, avec une formulation naturelle et adaptée à un élève. Accepte les réponses courtes et équivalentes lorsqu’elles sont justes ; ne demande une justification que si la consigne l’exige.`;
         const userPrompt = task === "correction" || task === "quest_validation"
@@ -199,7 +211,7 @@ export default {
           : `${languageInstruction}\nMatière: ${course}\nDifficulté: ${difficulty}\nCours:\n${source}\n\nTâche: ${prompt}`;
         const parts = task === "extract_course"
           ? [{ text: prompt }, { inlineData: { mimeType, data: imageBase64 } }]
-          : [{ text: userPrompt }];
+          : [{ text: userPrompt }, ...(task === "correction" ? correctionImages.map(image => ({ inlineData: { mimeType: image.mimeType, data: image.data } })) : []), ...(task === "correction" && videoBase64 ? [{ inlineData: { mimeType: videoMimeType, data: videoBase64 } }] : [])];
         const generated = await callGemini({
           contents: [{ role: "user", parts }],
           generationConfig: { temperature: 0.45, maxOutputTokens: task === "flashcards" ? 3600 : 2200 }
@@ -208,18 +220,25 @@ export default {
         if (!generated.ok && task !== "extract_course") {
           // Secours local pour que les fonctions pédagogiques restent utilisables
           // même pendant une panne temporaire de Gemini.
-          const excerpt = source.replace(/\\s+/g, " ").trim();
+          const excerpt = source.replace(/\s+/g, " ").trim();
           const shortExcerpt = excerpt.length > 900 ? excerpt.slice(0, 900) + "…" : excerpt;
           let fallbackContent = "";
+          let fallbackAnswerKey = "";
           if (task === "worksheet") {
+            const statements = source.split(/(?<=[.!?])\s+/).map(value => value.trim()).filter(value => value.length >= 12);
+            const usable = statements.length ? statements : [source.trim()];
+            const questions = Array.from({ length: questionCount }, (_, index) => {
+              const statement = usable[index % usable.length];
+              const hint = statement.split(/\s+/).slice(0, 5).join(" ");
+              return (index + 1) + ". Explique avec tes propres mots la notion abordée dans ce passage : " + hint + "… Donne un exemple fidèle au cours.";
+            });
             fallbackContent = [
               "FEUILLE D’EXERCICES — " + course, "Difficulté : " + difficulty, "",
-              "Consigne : réponds en utilisant uniquement le cours ci-dessous.", "",
-              "COURS DE RÉFÉRENCE", shortExcerpt, "", "EXERCICES",
-              ...Array.from({ length: questionCount }, (_, index) => (index + 1) + ". Réponds à une question précise en utilisant uniquement les notions et exemples du cours de référence."),
-              "", "CORRIGÉ — éléments attendus",
-              "Les réponses doivent reprendre fidèlement les définitions, notions, relations et exemples du cours de référence, sans ajouter de notion extérieure."
-            ].join("\\n");
+              "Consigne : réponds aux questions avec tes propres mots.", "",
+              "EXERCICES", ...questions,
+              "", "Nom : ____________________    Date : ____________________"
+            ].join("\n");
+            fallbackAnswerKey = usable.map((statement, index) => (index + 1) + ". Éléments attendus : " + statement).join("\n");
           } else if (task === "revision" || task === "summary") {
             fallbackContent = [
               (task === "revision" ? "FICHE DE RÉVISION — " : "RÉSUMÉ — ") + course, "",
@@ -231,7 +250,7 @@ export default {
               "1. Explique le sujet avec tes propres mots.",
               "2. Définis les notions clés présentes dans le cours.",
               "3. Donne un exemple tiré du cours."
-            ].join("\\n");
+            ].join("\n");
           } else if (task === "exercise") {
             fallbackContent = [
               "EXERCICE — " + course, "Difficulté : " + difficulty, "",
@@ -242,16 +261,33 @@ export default {
               "3. Donne un exemple fidèle au cours.",
               "4. Résume la méthode ou les étapes présentées.",
               "", "CORRECTION : les réponses doivent reprendre les définitions, explications et exemples du texte de référence."
-            ].join("\\n");
+            ].join("\n");
           } else if (task === "quests") {
             return respond({ error: "Impossible de générer des quêtes fiables pour ces cours pour le moment. Réessaie plus tard.", code: "QUESTS_AI_UNAVAILABLE" }, 503);
           } else if (task === "secret_quest") {
             fallbackContent = JSON.stringify({title:"Défi secret : transmettre la leçon",description:"Explique une notion essentielle sans recopier le cours.",question:"Choisis une notion importante du cours, définis-la et illustre-la avec un exemple tiré de la leçon.",reward:2});
+          } else if (task === "flashcards") {
+            const words = source.replace(/\s+/g, " ").trim().split(" ");
+            const chunkSize = Math.max(1, Math.ceil(words.length / 5));
+            const cards = [];
+            for (let i = 0; i < words.length && cards.length < 12; i += chunkSize) {
+              const back = words.slice(i, i + chunkSize).join(" ").trim();
+              if (back.length >= 12) cards.push({ front: "Que faut-il retenir de cette partie du cours ?", back });
+            }
+            if (cards.length < 5 && source.trim().length >= 20) {
+              const pieces = source.trim().split(/[,;:.!?]\s*/).map(value => value.trim()).filter(value => value.length >= 8);
+              for (const piece of pieces) {
+                if (cards.length >= 5) break;
+                if (!cards.some(card => card.back === piece)) cards.push({ front: "Explique cette notion du cours.", back: piece });
+              }
+            }
+            fallbackContent = JSON.stringify({ cards });
           } else if (task === "correction" || task === "quest_validation") {
             fallbackContent = "La correction automatique est temporairement indisponible. Relis le cours et vérifie que ta réponse contient une définition exacte, une explication et un exemple pertinent. Ta réponse doit être revue lorsque le service IA sera rétabli.\\nRESULTAT: A_REVOIR";
           }
           if (fallbackContent) {
             console.warn("Kavelynt local educational fallback used", task, generated.status, generated.model);
+            if (task === "worksheet") return respond({ content: fallbackContent, answerKey: fallbackAnswerKey, model: "local-fallback", fallback: true });
             return respond({ content: fallbackContent, model: "local-fallback", fallback: true });
           }
         }
@@ -323,6 +359,27 @@ export default {
             });
           }
         }
+        let worksheetAnswerKey = "";
+        if (task === "worksheet") {
+          const cleaned = String(content).replace(/\x60{3}(?:json)?/gi, "").trim();
+          const first = cleaned.indexOf("{");
+          const last = cleaned.lastIndexOf("}");
+          let parsed = null;
+          if (first >= 0 && last > first) { try { parsed = JSON.parse(cleaned.slice(first, last + 1)); } catch (_) {} }
+          if (!parsed || typeof parsed.questions !== "string" || typeof parsed.answerKey !== "string" || !parsed.questions.trim() || !parsed.answerKey.trim()) {
+            const statements = source.split(/(?<=[.!?])\s+/).map(value => value.trim()).filter(value => value.length >= 12);
+            const usable = statements.length ? statements : [source.trim()];
+            const questions = Array.from({ length: questionCount }, (_, index) => {
+              const hint = usable[index % usable.length].split(/\s+/).slice(0, 5).join(" ");
+              return (index + 1) + ". Explique avec tes propres mots la notion abordée dans ce passage : " + hint + "… Donne un exemple fidèle au cours.";
+            });
+            content = ["FEUILLE D’EXERCICES — " + course, "Difficulté : " + difficulty, "", "EXERCICES", ...questions, "", "Nom : ____________________    Date : ____________________"].join("\n");
+            worksheetAnswerKey = usable.map((statement, index) => (index + 1) + ". Éléments attendus : " + statement).join("\n");
+          } else {
+            content = parsed.questions.trim();
+            worksheetAnswerKey = parsed.answerKey.trim().slice(0, 12000);
+          }
+        }
         if (task === "flashcards") {
           const cleaned = String(content).replace(/\x60{3}(?:json)?/gi, "").trim();
           const first = cleaned.indexOf("{");
@@ -330,7 +387,15 @@ export default {
           let parsed = null;
           if (first >= 0 && last > first) { try { parsed = JSON.parse(cleaned.slice(first, last + 1)); } catch (_) {} }
           const cards = Array.isArray(parsed?.cards) ? parsed.cards.filter(card => card && typeof card.front === "string" && card.front.trim() && typeof card.back === "string" && card.back.trim()).slice(0, 20) : [];
-          if (cards.length < 5) return respond({ error: "Les flashcards générées ne sont pas assez fiables. Réessaie.", code: "FLASHCARDS_INVALID_RESPONSE" }, 502);
+          if (cards.length < 5) {
+            const words = source.replace(/\s+/g, " ").trim().split(" ");
+            const chunkSize = Math.max(1, Math.ceil(words.length / 5));
+            for (let i = 0; i < words.length && cards.length < 5; i += chunkSize) {
+              const back = words.slice(i, i + chunkSize).join(" ").trim();
+              if (back.length >= 12) cards.push({ front: "Que faut-il retenir de cette partie du cours ?", back });
+            }
+          }
+          if (cards.length < 5) return respond({ error: "Le cours est trop court pour créer cinq flashcards fiables.", code: "FLASHCARDS_SOURCE_TOO_SHORT" }, 422);
           content = JSON.stringify({ cards: cards.map(card => ({ front: card.front.trim().slice(0, 500), back: card.back.trim().slice(0, 1000) })) });
         }
         // Une correction doit toujours fournir un verdict explicite. En cas de
@@ -346,7 +411,7 @@ export default {
           content = content.replace(/^RESULTAT\s*:\s*(?:BONNE|A_REVOIR)\s*$/gim, "").trimEnd();
           content += "\nRESULTAT: " + verdict;
         }
-        return respond({ content, model: generated.model });
+        return respond({ content, ...(task === "worksheet" ? { answerKey: worksheetAnswerKey } : {}), model: generated.model });
       }
       const message = String(body.message || "").trim();
       const requestedMode = String(body.mode || "KING").toUpperCase();

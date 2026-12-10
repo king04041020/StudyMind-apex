@@ -792,6 +792,9 @@ class _KavelyntAppState extends State<KavelyntApp> {
                       onAddSubPoint: _addSubPoint,
                       onToggleChapterComplete: _toggleChapterComplete,
                       onToggleSubPointComplete: _toggleSubPointComplete,
+                      onNodeRevision: _showNodeRevision,
+                      onNodeExercise: _openNodeExercise,
+                      onNodeWorksheet: _generateNodeWorksheet,
                       onArchive: () => _navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => const StudyArtifactArchivePage())),
                     ),
                     _QuestsPage(
@@ -1305,6 +1308,46 @@ class _KavelyntAppState extends State<KavelyntApp> {
     }
   }
 
+  Future<Map<String, String>> _generateWorksheetData({required Course course, required String difficulty, required int questionCount}) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw Exception('Connecte-toi à ton compte Firebase.');
+    if (course.content.trim().length < 20) throw Exception('Ajoute le contenu du chapitre avant de créer une feuille PDF.');
+    final token = await user.getIdToken(true);
+    final response = await http.post(
+      Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate'),
+      headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
+      body: jsonEncode({'task': 'worksheet', 'course': course.name, 'text': course.content, 'difficulty': difficulty, 'questionCount': questionCount, 'language': _language}),
+    ).timeout(const Duration(seconds: 120));
+    Map<String, dynamic> data;
+    try {
+      final decoded = jsonDecode(response.body);
+      data = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+    } catch (_) {
+      throw Exception('Réponse IA illisible (HTTP ${response.statusCode}).');
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(data['error']?.toString() ?? 'Service IA indisponible (HTTP ${response.statusCode}).');
+    }
+    final questions = data['content']?.toString().trim() ?? '';
+    final answerKey = data['answerKey']?.toString().trim() ?? '';
+    if (questions.length < 30 || answerKey.length < 10) {
+      throw Exception('Les questions et le corrigé n’ont pas été séparés correctement. Réessaie.');
+    }
+    return {'content': questions, 'answerKey': answerKey};
+  }
+
+  Future<String> _saveWorksheetAnswerKey(Course course, String answerKey) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw Exception('Connexion requise pour enregistrer le corrigé privé.');
+    final id = 'worksheet-${DateTime.now().microsecondsSinceEpoch}';
+    await FirebaseFirestore.instance.collection('users').doc(user.uid).collection('worksheetAnswerKeys').doc(id).set({
+      'course': course.name,
+      'answerKey': answerKey,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return id;
+  }
+
   Future<void> _generateExerciseWorksheet(Course course) async {
     if (course.content.trim().length < 20) {
       _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('Ajoute le contenu du cours avant de créer une feuille d’exercices.')));
@@ -1340,7 +1383,9 @@ class _KavelyntAppState extends State<KavelyntApp> {
     if (options != true) return;
     showDialog(context: _navigatorKey.currentContext!, barrierDismissible: false, builder: (_) => const AlertDialog(content: Row(children: [CircularProgressIndicator(), SizedBox(width: 14), Expanded(child: KText('KING prépare ta feuille d’exercices…'))])));
     try {
-      final content = await _generateStudyContent(task: 'worksheet', course: course, difficulty: difficulty, questionCount: questionCount);
+      final worksheet = await _generateWorksheetData(course: course, difficulty: difficulty, questionCount: questionCount);
+      final content = worksheet['content']!;
+      await _saveWorksheetAnswerKey(course, worksheet['answerKey']!);
       try { await _saveStudyArtifact('worksheet', course, content); } catch (e) { debugPrint('Worksheet archive failed: $e'); }
       if (!mounted) return;
       _navigatorKey.currentState?.pop();
@@ -1362,17 +1407,23 @@ class _KavelyntAppState extends State<KavelyntApp> {
             title: const KText('Ta feuille PDF est prête'),
             content: KText('$questionCount questions • $difficulty\nTu peux enregistrer le PDF sur ton appareil ou l’imprimer.'),
             actions: [
+              TextButton(onPressed: () {
+                Navigator.pop(ctx);
+                _navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => WorksheetSubmissionPage(
+                  course: course,
+                  answerKey: worksheet['answerKey']!,
+                  language: _language,
+                )));
+              }, child: const KText('Corriger mes réponses en photos')),
               TextButton(onPressed: () async {
                 try {
                   await FileSaver.instance.saveAs(name: 'Kavelynt-$safeName', bytes: bytes, ext: 'pdf', mimeType: MimeType.pdf);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('PDF enregistré.')));
+                  _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('PDF enregistré. Tu peux ensuite envoyer tes réponses en photos ou vidéo depuis cette fenêtre.')));
                 } catch (error) {
                   if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: KText('Téléchargement impossible : $error')));
                 }
               }, child: const KText('Télécharger PDF')),
               FilledButton(onPressed: () async {
-                Navigator.pop(ctx);
                 await Printing.layoutPdf(name: 'Kavelynt-$safeName.pdf', onLayout: (_) async => bytes);
               }, child: const KText('Imprimer')),
             ],
@@ -1521,6 +1572,37 @@ class _KavelyntAppState extends State<KavelyntApp> {
       _messengerKey.currentState!.showSnackBar(SnackBar(content: KText('Création de fiche impossible : $error')));
     }
   }
+  Course _makeNodeCourse(Course parent, String nodeName, String content) => Course(
+    name: '${parent.name} • $nodeName',
+    detail: 'Contenu ciblé : $nodeName',
+    icon: parent.icon,
+    content: content.trim(),
+  );
+
+  void _showNodeRevision(Course parent, String nodeName, String content) {
+    if (content.trim().length < 20) {
+      _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('Ajoute le contenu de ce chapitre ou sous-point avant de générer sa fiche.')));
+      return;
+    }
+    _showSummary(_makeNodeCourse(parent, nodeName, content));
+  }
+
+  void _openNodeExercise(Course parent, String nodeName, String content) {
+    if (content.trim().length < 20) {
+      _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('Ajoute le contenu de ce chapitre ou sous-point avant de générer un exercice.')));
+      return;
+    }
+    _openExercise(_makeNodeCourse(parent, nodeName, content));
+  }
+
+  void _generateNodeWorksheet(Course parent, String nodeName, String content) {
+    if (content.trim().length < 20) {
+      _messengerKey.currentState?.showSnackBar(const SnackBar(content: KText('Ajoute le contenu de ce chapitre ou sous-point avant de créer un PDF.')));
+      return;
+    }
+    _generateExerciseWorksheet(_makeNodeCourse(parent, nodeName, content));
+  }
+
   void _openExercise(Course course) {
     final exerciseId = course.name;
     Navigator.push(
@@ -1857,7 +1939,8 @@ class _CoursesPage extends StatefulWidget {
     required this.isFounder, required this.courses, required this.onAdd, required this.onExercise,
     required this.onImport, required this.onTakePhoto, required this.onWorksheet,
     required this.onSummary, required this.onFlashcards, required this.isPremium, required this.onSecretQuest,
-    required this.onDeleteCourses, required this.onAddChapter, required this.onAddSubPoint, required this.onToggleChapterComplete, required this.onToggleSubPointComplete, required this.onArchive,
+    required this.onDeleteCourses, required this.onAddChapter, required this.onAddSubPoint, required this.onToggleChapterComplete, required this.onToggleSubPointComplete,
+    required this.onNodeRevision, required this.onNodeExercise, required this.onNodeWorksheet, required this.onArchive,
   });
   final bool isFounder;
   final List<Course> courses;
@@ -1875,6 +1958,9 @@ class _CoursesPage extends StatefulWidget {
   final void Function(Course, StudyChapter) onAddSubPoint;
   final void Function(Course, StudyChapter) onToggleChapterComplete;
   final void Function(Course, StudyChapter, StudySubPoint) onToggleSubPointComplete;
+  final void Function(Course, String, String) onNodeRevision;
+  final void Function(Course, String, String) onNodeExercise;
+  final void Function(Course, String, String) onNodeWorksheet;
   final VoidCallback onArchive;
   @override
   State<_CoursesPage> createState() => _CoursesPageState();
@@ -1969,13 +2055,25 @@ class _CoursesPageState extends State<_CoursesPage> {
                         title: const KText('Ajouter un sous-point'),
                         trailing: widget.isFounder ? const KText('Illimité') : KText('${7-chapter.subPoints.length} restant(s)', style: const TextStyle(color: Colors.white60, fontSize: 11)),
                         onTap: () => widget.onAddSubPoint(course, chapter)),
-                    ...chapter.subPoints.map((point) => ListTile(
-                      leading: _ProgressTreeIcon(icon: Icons.eco_outlined, progress: point.completed ? 1.0 : 0.0),
-                      title: KText(point.name),
-                      subtitle: KText(widget.isFounder ? 'Fiches ${point.revisionSheetsCreated} • Photos ${point.photoUrls.length}' : 'Fiches ${point.revisionSheetsCreated}/2 • Photos ${point.photoUrls.length}'),
-                      trailing: Icon(point.completed ? Icons.check_circle : Icons.circle_outlined, color: point.completed ? Colors.green : Colors.white54),
-                      onTap: () => widget.onToggleSubPointComplete(course, chapter, point),
-                    )),
+                    Wrap(spacing: 4, children: [
+                      TextButton.icon(onPressed: () => widget.onNodeRevision(course, chapter.name, [chapter.content, ...chapter.subPoints.map((p) => '${p.name}\n${p.content}')].where((s) => s.trim().isNotEmpty).join('\n\n')), icon: const Icon(Icons.menu_book_outlined), label: const KText('Fiche du chapitre')),
+                      TextButton.icon(onPressed: () => widget.onNodeExercise(course, chapter.name, [chapter.content, ...chapter.subPoints.map((p) => '${p.name}\n${p.content}')].where((s) => s.trim().isNotEmpty).join('\n\n')), icon: const Icon(Icons.quiz_outlined), label: const KText('Exercice du chapitre')),
+                      TextButton.icon(onPressed: () => widget.onNodeWorksheet(course, chapter.name, [chapter.content, ...chapter.subPoints.map((p) => '${p.name}\n${p.content}')].where((s) => s.trim().isNotEmpty).join('\n\n')), icon: const Icon(Icons.picture_as_pdf_outlined), label: const KText('PDF du chapitre')),
+                    ]),
+                    ...chapter.subPoints.map((point) => Column(children: [
+                      ListTile(
+                        leading: _ProgressTreeIcon(icon: Icons.eco_outlined, progress: point.completed ? 1.0 : 0.0),
+                        title: KText(point.name),
+                        subtitle: KText(widget.isFounder ? 'Fiches ${point.revisionSheetsCreated} • Photos ${point.photoUrls.length}' : 'Fiches ${point.revisionSheetsCreated}/2 • Photos ${point.photoUrls.length}'),
+                        trailing: Icon(point.completed ? Icons.check_circle : Icons.circle_outlined, color: point.completed ? Colors.green : Colors.white54),
+                        onTap: () => widget.onToggleSubPointComplete(course, chapter, point),
+                      ),
+                      Wrap(spacing: 4, children: [
+                        TextButton.icon(onPressed: () => widget.onNodeRevision(course, point.name, point.content), icon: const Icon(Icons.menu_book_outlined), label: const KText('Fiche')),
+                        TextButton.icon(onPressed: () => widget.onNodeExercise(course, point.name, point.content), icon: const Icon(Icons.quiz_outlined), label: const KText('Exercice')),
+                        TextButton.icon(onPressed: () => widget.onNodeWorksheet(course, point.name, point.content), icon: const Icon(Icons.picture_as_pdf_outlined), label: const KText('PDF')),
+                      ]),
+                    ])),
                   ],
                 )),
               ],
@@ -2506,6 +2604,190 @@ class _ExercisePageState extends State<ExercisePage> {
   }
 }
 
+
+class WorksheetSubmissionPage extends StatefulWidget {
+  const WorksheetSubmissionPage({super.key, required this.course, required this.answerKey, required this.language});
+  final Course course;
+  final String answerKey;
+  final String language;
+
+  @override
+  State<WorksheetSubmissionPage> createState() => _WorksheetSubmissionPageState();
+}
+
+class _WorksheetSubmissionPageState extends State<WorksheetSubmissionPage> {
+  final List<XFile> _photos = [];
+  XFile? _video;
+  bool _busy = false;
+  String _feedback = '';
+
+  Future<void> _pickPhotos() async {
+    try {
+      final source = await showModalBottomSheet<ImageSource>(
+        context: context,
+        builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.photo_library_outlined), title: const KText('Choisir dans la galerie'), onTap: () => Navigator.pop(ctx, ImageSource.gallery)),
+          ListTile(leading: const Icon(Icons.camera_alt_outlined), title: const KText('Photographier une page'), onTap: () => Navigator.pop(ctx, ImageSource.camera)),
+        ])),
+      );
+      if (source == null) return;
+      final picker = ImagePicker();
+      List<XFile> selected;
+      if (source == ImageSource.gallery) {
+        selected = await picker.pickMultiImage(imageQuality: 72, maxWidth: 1800);
+      } else {
+        final photo = await picker.pickImage(source: ImageSource.camera, imageQuality: 72, maxWidth: 1800);
+        selected = photo == null ? <XFile>[] : <XFile>[photo];
+      }
+      if (!mounted || selected.isEmpty) return;
+      if (selected.length + _photos.length > 8) {
+        setState(() => _feedback = 'Tu peux envoyer jusqu’à 8 photos par correction.');
+        return;
+      }
+      setState(() {
+        _video = null;
+        _photos.addAll(selected);
+        _feedback = '';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _feedback = 'Sélection impossible : $error');
+    }
+  }
+
+  Future<void> _pickVideo() async {
+    try {
+      final source = await showModalBottomSheet<ImageSource>(
+        context: context,
+        builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.video_library_outlined), title: const KText('Choisir une vidéo'), onTap: () => Navigator.pop(ctx, ImageSource.gallery)),
+          ListTile(leading: const Icon(Icons.videocam_outlined), title: const KText('Filmer mes réponses'), onTap: () => Navigator.pop(ctx, ImageSource.camera)),
+        ])),
+      );
+      if (source == null) return;
+      final selected = await ImagePicker().pickVideo(
+        source: source,
+        maxDuration: const Duration(seconds: 90),
+        preferredCameraDevice: CameraDevice.rear,
+      );
+      if (selected == null || !mounted) return;
+      setState(() {
+        _photos.clear();
+        _video = selected;
+        _feedback = '';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _feedback = 'Sélection vidéo impossible : $error');
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_busy || (_photos.isEmpty && _video == null)) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      setState(() => _feedback = 'Connecte-toi pour envoyer tes réponses.');
+      return;
+    }
+    setState(() { _busy = true; _feedback = 'KING lit tes pages et corrige tes réponses…'; });
+    try {
+      final token = await user.getIdToken(true);
+      final images = <Map<String, String>>[];
+      var totalBytes = 0;
+      for (var i = 0; i < _photos.length; i++) {
+        final file = _photos[i];
+        final bytes = await file.readAsBytes();
+        totalBytes += bytes.length;
+        if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024 || totalBytes > 12 * 1024 * 1024) {
+          throw Exception('Les photos dépassent la limite de taille. Envoie moins de pages ou réduis leur résolution.');
+        }
+        images.add({'mimeType': file.mimeType ?? 'image/jpeg', 'data': base64Encode(bytes)});
+      }
+      String? videoBase64;
+      String? videoMimeType;
+      if (_video != null) {
+        final videoBytes = await _video!.readAsBytes();
+        if (videoBytes.isEmpty || videoBytes.length > 12 * 1024 * 1024) {
+          throw Exception('La vidéo doit faire au maximum 12 Mo. Essaie une vidéo plus courte.');
+        }
+        videoBase64 = base64Encode(videoBytes);
+        final videoName = _video!.name.toLowerCase();
+        videoMimeType = videoName.endsWith('.mov') ? 'video/quicktime' : 'video/mp4';
+      }
+      final response = await http.post(
+        Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/generate'),
+        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
+        body: jsonEncode({
+          'task': 'correction',
+          'course': widget.course.name,
+          'text': widget.course.content,
+          'language': widget.language,
+          'answer': 'CORRIGÉ DE RÉFÉRENCE PRIVÉ :\n${widget.answerKey}\n\nL’élève a répondu sur les images ou la vidéo jointe. Corrige chaque question en comparant aux réponses attendues. Signale toute partie illisible.',
+          'images': images,
+          if (videoBase64 != null) 'videoBase64': videoBase64,
+          if (videoMimeType != null) 'videoMimeType': videoMimeType,
+        }),
+      ).timeout(const Duration(seconds: 180));
+      Map<String, dynamic> data;
+      try {
+        final decoded = jsonDecode(response.body);
+        data = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+      } catch (_) {
+        throw Exception('Réponse IA illisible (HTTP ${response.statusCode}).');
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception(data['error']?.toString() ?? 'Correction impossible (HTTP ${response.statusCode}).');
+      }
+      final result = data['content']?.toString().trim() ?? '';
+      if (result.isEmpty) throw Exception('Aucune correction n’a été renvoyée.');
+      if (mounted) setState(() => _feedback = result);
+    } catch (error) {
+      if (mounted) setState(() => _feedback = 'Correction non terminée : ${error.toString().replaceFirst('Exception: ', '')}');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const KText('CORRIGER MA FEUILLE')),
+    body: ListView(padding: const EdgeInsets.all(18), children: [
+      KText(widget.course.name, style: const TextStyle(color: systemBlue, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 10),
+      const KText('Photographie les pages de ton questionnaire après avoir répondu. Place chaque page bien à plat, avec une bonne lumière et toutes les réponses visibles.'),
+      const SizedBox(height: 14),
+      OutlinedButton.icon(onPressed: _busy ? null : _pickPhotos, icon: const Icon(Icons.add_a_photo_outlined), label: const KText('Ajouter les photos de mes réponses')),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(onPressed: _busy ? null : _pickVideo, icon: const Icon(Icons.video_library_outlined), label: const KText('Envoyer une vidéo de mes réponses')),
+      const SizedBox(height: 8),
+      if (_video != null) ListTile(
+        leading: const Icon(Icons.video_file_outlined, color: systemBlue),
+        title: Text(_video!.name),
+        subtitle: const KText('Vidéo sélectionnée • maximum 90 secondes et 12 Mo'),
+        trailing: IconButton(icon: const Icon(Icons.close), onPressed: _busy ? null : () => setState(() => _video = null)),
+      ),
+      if (_photos.isNotEmpty) ...[
+        KText('${_photos.length} page(s) sélectionnée(s)'),
+        ..._photos.asMap().entries.map((entry) => ListTile(
+          leading: const Icon(Icons.image_outlined),
+          title: Text(entry.value.name),
+          trailing: IconButton(
+            icon: const Icon(Icons.close),
+            onPressed: _busy ? null : () => setState(() => _photos.removeAt(entry.key)),
+          ),
+        )),
+        FilledButton.icon(onPressed: _busy ? null : _submit, icon: const Icon(Icons.auto_awesome), label: const KText('Envoyer à KING pour correction')),
+      ],
+      if (_busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
+      if (_feedback.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: panelBlue, borderRadius: BorderRadius.circular(14), border: Border.all(color: systemBlue.withOpacity(.5))),
+          child: SelectableText(_feedback, style: const TextStyle(height: 1.45)),
+        ),
+      ],
+    ]),
+  );
+}
 
 class _QuestsPage extends StatelessWidget {
   const _QuestsPage({
