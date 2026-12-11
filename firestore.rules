@@ -305,8 +305,7 @@ service cloud.firestore {
 
     match /systemAnnouncements/{announcementId} {
       allow read: if signedIn();
-      allow create: if isFounder()
-        && request.resource.data.keys().hasOnly(['message', 'active', 'createdAt', 'createdBy', 'announcementType', 'startsAt', 'expiresAt'])
+      allow create: if false; // Les annonces globales sont créées exclusivement par la Cloud Function FCM.
         && request.resource.data.message is string
         && request.resource.data.message.size() <= 1200
         && request.resource.data.active == true
