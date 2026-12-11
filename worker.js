@@ -1,6 +1,184 @@
+
+function fcmBase64Url(value) {
+  const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+async function getFcmAccessToken(env) {
+  const raw = String(env.FCM_SERVICE_ACCOUNT_JSON || "").trim();
+  if (!raw) throw new Error("Secret Cloudflare FCM_SERVICE_ACCOUNT_JSON manquant.");
+  const account = JSON.parse(raw);
+  if (!account.client_email || !account.private_key || !account.project_id) {
+    throw new Error("Le compte de service FCM est incomplet.");
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = fcmBase64Url(JSON.stringify({ alg: "RS256", typ: "JWT" })) + "." +
+    fcmBase64Url(JSON.stringify({
+      iss: account.client_email,
+      scope: "https://www.googleapis.com/auth/firebase.messaging https://www.googleapis.com/auth/datastore",
+      aud: "https://oauth2.googleapis.com/token",
+      iat: now,
+      exp: now + 3600
+    }));
+  const pem = String(account.private_key).replace(/\\n/g, "\n").replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
+  const keyBytes = Uint8Array.from(atob(pem), (char) => char.charCodeAt(0));
+  const privateKey = await crypto.subtle.importKey(
+    "pkcs8", keyBytes, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]
+  );
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", privateKey, new TextEncoder().encode(unsigned));
+  const assertion = unsigned + "." + fcmBase64Url(new Uint8Array(signature));
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion
+    })
+  });
+  const data = await response.json();
+  if (!response.ok || !data.access_token) throw new Error("Authentification Google FCM impossible.");
+  return { accessToken: data.access_token, projectId: account.project_id };
+}
+
+async function fcmFirestoreRequest(accessToken, projectId, path, options = {}) {
+  const response = await fetch("https://firestore.googleapis.com/v1/projects/" + projectId +
+    "/databases/(default)/documents" + path, {
+      ...options,
+      headers: {
+        Authorization: "Bearer " + accessToken,
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      }
+    });
+  const raw = await response.text();
+  let data = {};
+  try { data = raw ? JSON.parse(raw) : {}; } catch (_) { data = { error: raw.slice(0, 500) }; }
+  if (!response.ok) throw new Error("Firestore REST: " + (data.error?.message || response.status));
+  return data;
+}
+
+async function sendKavelyntPush(accessToken, projectId, announcementId, announcement) {
+  const query = await fcmFirestoreRequest(accessToken, projectId, ":runQuery", {
+    method: "POST",
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "pushTokens", allDescendants: true }],
+        select: { fields: [{ fieldPath: "token" }] }
+      }
+    })
+  });
+  const tokenDocs = (Array.isArray(query) ? query : [])
+    .filter((item) => item.document?.fields?.token?.stringValue)
+    .map((item) => ({ name: item.document.name, token: item.document.fields.token.stringValue }));
+  let sent = 0;
+  let failed = 0;
+  for (let offset = 0; offset < tokenDocs.length; offset += 20) {
+    const batch = tokenDocs.slice(offset, offset + 20);
+    const results = await Promise.all(batch.map(async (entry) => {
+      try {
+        const response = await fetch("https://fcm.googleapis.com/v1/projects/" + projectId + "/messages:send", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: {
+              token: entry.token,
+              notification: {
+                title: String(announcement.founderName || "Fondateur"),
+                body: String(announcement.message || "")
+              },
+              data: {
+                announcementId,
+                founderName: String(announcement.founderName || "Fondateur"),
+                announcementType: String(announcement.announcementType || "message"),
+                route: "/notifications"
+              },
+              android: {
+                priority: "HIGH",
+                notification: { channel_id: "fcm_fallback_notification_channel", sound: "default" }
+              },
+              apns: { headers: { "apns-priority": "10" }, payload: { aps: { sound: "default" } } },
+              webpush: {
+                notification: {
+                  title: String(announcement.founderName || "Fondateur"),
+                  body: String(announcement.message || ""),
+                  icon: "icons/Icon-192.png",
+                  tag: "kavelynt-announcement-" + announcementId
+                },
+                fcmOptions: { link: "https://king04041020.github.io/StudyMind-apex/?openNotifications=1" }
+              }
+            }
+          })
+        });
+        const result = await response.json();
+        if (response.ok) return { ok: true };
+        if (result.error?.details?.some((detail) => detail.errorCode === "UNREGISTERED") ||
+            result.error?.status === "NOT_FOUND") {
+          await fcmFirestoreRequest(accessToken, projectId, "/" + entry.name.replace(/^projects\/[^/]+\/databases\/[^/]+\/documents\//, ""), { method: "DELETE" }).catch(() => {});
+        }
+        return { ok: false };
+      } catch (_) { return { ok: false }; }
+    }));
+    for (const result of results) result.ok ? sent++ : failed++;
+  }
+
+  const fields = {
+    pushStatus: { stringValue: "sent" },
+    pushSentCount: { integerValue: String(sent) },
+    pushFailedCount: { integerValue: String(failed) },
+    pushSentAt: { timestampValue: new Date().toISOString() }
+  };
+  const updateUrl = new URL("https://firestore.googleapis.com/v1/projects/" + projectId +
+    "/databases/(default)/documents/systemAnnouncements/" + announcementId);
+  for (const field of Object.keys(fields)) updateUrl.searchParams.append("updateMask.fieldPaths", field);
+  await fcmFirestoreRequest(accessToken, projectId,
+    "/systemAnnouncements/" + announcementId + "?" + updateUrl.searchParams.toString().split("?")[1],
+    { method: "PATCH", body: JSON.stringify({ fields }) });
+  return { sent, failed };
+}
+
+async function dispatchScheduledKavelyntAnnouncements(env) {
+  const { accessToken, projectId } = await getFcmAccessToken(env);
+  const now = new Date().toISOString();
+  const due = await fcmFirestoreRequest(accessToken, projectId, ":runQuery", {
+    method: "POST",
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "systemAnnouncements" }],
+        where: {
+          fieldFilter: { field: { fieldPath: "pushStatus" }, op: "EQUAL", value: { stringValue: "pending" } }
+        },
+        limit: 100
+      }
+    })
+  });
+  for (const item of (Array.isArray(due) ? due : [])) {
+    const doc = item.document;
+    if (!doc?.name) continue;
+    const id = doc.name.split("/").pop();
+    const fields = doc.fields || {};
+    const startsAt = Date.parse(fields.startsAt?.timestampValue || "");
+    if (!Number.isFinite(startsAt) || startsAt > Date.now()) continue;
+    const announcement = {
+      message: fields.message?.stringValue || "",
+      founderName: fields.founderName?.stringValue || "Fondateur",
+      announcementType: fields.announcementType?.stringValue || "message"
+    };
+    await fcmFirestoreRequest(accessToken, projectId, "/systemAnnouncements/" + id + "?updateMask.fieldPaths=pushStatus", {
+      method: "PATCH",
+      body: JSON.stringify({ fields: { pushStatus: { stringValue: "sending" } } })
+    });
+    await sendKavelyntPush(accessToken, projectId, id, announcement);
+  }
+}
+
 // Kavelynt AI Worker — covered by automated authenticated end-to-end tests.
 export default {
-  async fetch(request, env) {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(dispatchScheduledKavelyntAnnouncements(env).catch((error) => console.error("Scheduled FCM delivery failed", error)));
+  },
+    async fetch(request, env) {
     const cors = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -68,7 +246,7 @@ export default {
     if (url.pathname === "/health" && request.method === "GET") {
       return respond({ status: "ok", service: "Kavelynt AI" });
     }
-    if (!["/api/chat", "/api/generate", "/api/translate-ui", "/api/founder/status"].includes(url.pathname) || request.method !== "POST") {
+    if (!["/api/chat", "/api/generate", "/api/translate-ui", "/api/founder/status", "/api/push/announcement"].includes(url.pathname) || request.method !== "POST") {
       return respond({ error: "Route introuvable" }, 404);
     }
     try {
@@ -102,6 +280,55 @@ export default {
       if (url.pathname === "/api/founder/status") {
         if (!founderUid) return respond({ error: "Configuration du fondateur indisponible." }, 503);
         return respond({ isFounder });
+      }
+
+      if (url.pathname === "/api/push/announcement") {
+        if (!isFounder) return respond({ error: "Action réservée au fondateur." }, 403);
+        const message = String(body.message || "").trim();
+        const announcementType = String(body.announcementType || "message");
+        const startsAtMs = body.startsAt;
+        const expiresAtMs = body.expiresAt;
+        if (!message || message.length > 1200 || !["message", "event"].includes(announcementType)) {
+          return respond({ error: "Annonce invalide : message obligatoire, 1 200 caractères maximum." }, 400);
+        }
+        const startsAt = typeof startsAtMs === "number" ? new Date(startsAtMs) : null;
+        const expiresAt = typeof expiresAtMs === "number" ? new Date(expiresAtMs) : null;
+        if ((startsAt && Number.isNaN(startsAt.getTime())) || (expiresAt && Number.isNaN(expiresAt.getTime())) ||
+            (startsAt && expiresAt && expiresAt < startsAt)) {
+          return respond({ error: "Dates de publication invalides." }, 400);
+        }
+        let google;
+        try { google = await getFcmAccessToken(env); }
+        catch (error) { return respond({ error: "Notifications FCM non configurées dans Cloudflare.", detail: String(error?.message || error) }, 503); }
+        const profile = await fcmFirestoreRequest(google.accessToken, google.projectId,
+          "/users/" + user.localId + "/profile/main").catch(() => ({}));
+        const founderName = String(profile.fields?.pseudo?.stringValue || user.displayName || "").trim();
+        if (!founderName) return respond({ error: "Ajoute un pseudo à ton profil avant de publier une annonce." }, 400);
+        const announcementId = crypto.randomUUID();
+        const scheduled = Boolean(startsAt && startsAt.getTime() > Date.now());
+        const fields = {
+          message: { stringValue: message },
+          founderName: { stringValue: founderName },
+          active: { booleanValue: true },
+          createdAt: { timestampValue: new Date().toISOString() },
+          createdBy: { stringValue: user.localId },
+          announcementType: { stringValue: announcementType },
+          pushStatus: { stringValue: scheduled ? "pending" : "sending" }
+        };
+        if (startsAt) fields.startsAt = { timestampValue: startsAt.toISOString() };
+        if (expiresAt) fields.expiresAt = { timestampValue: expiresAt.toISOString() };
+        try {
+          await fcmFirestoreRequest(google.accessToken, google.projectId,
+            "/systemAnnouncements?documentId=" + announcementId,
+            { method: "POST", body: JSON.stringify({ fields }) });
+          if (scheduled) return respond({ announcementId, scheduled: true });
+          const delivery = await sendKavelyntPush(google.accessToken, google.projectId, announcementId,
+            { message, founderName, announcementType });
+          return respond({ announcementId, scheduled: false, ...delivery });
+        } catch (error) {
+          console.error("Kavelynt global announcement failed", error);
+          return respond({ error: "Publication ou envoi de l’annonce impossible.", detail: String(error?.message || error).slice(0, 300) }, 502);
+        }
       }
 
       const geminiApiKey = String(env.GEMINI_API_KEY || "").replace(/\s/g, "");

@@ -123,3 +123,35 @@ test("Only the founder can directly choose a complete Guardian identity without 
   assert.match(rules, /isFounder\(\)[\s\S]*affectedKeys\(\)\.hasOnly\(\['species', 'elementCount', 'elements', 'updatedAt'\]\)/);
   assert.match(rules, /request\.resource\.data\.elements\.size\(\) == request\.resource\.data\.elementCount/);
 });
+
+
+test("Login password visibility can be toggled without changing the password value", () => {
+  assert.match(main, /bool _showPassword = false/);
+  assert.match(main, /obscureText: !_showPassword/);
+  assert.match(main, /Icons\.visibility_off : Icons\.visibility/);
+  assert.match(main, /_showPassword = !_showPassword/);
+});
+
+test("FCM registration is permission-based and scoped to the signed-in user", async () => {
+  const push = await readFile(new URL("../lib/push_notifications.dart", import.meta.url), "utf8");
+  assert.match(push, /requestPermission/);
+  assert.match(push, /collection\('pushTokens'\)/);
+  assert.match(push, /sha256\.convert/);
+  assert.match(rules, /match \/pushTokens\/{tokenId}/);
+  assert.match(rules, /allow create, update: if owns\(userId\)/);
+});
+
+test("Only the founder can send global announcements and the founder name is pushed", () => {
+  assert.match(worker, /url\.pathname === "\/api\/push\/announcement"/);
+  assert.match(worker, /if \(!isFounder\) return respond\(\{ error: "Action réservée au fondateur\."/);
+  assert.match(worker, /founderName/);
+  assert.match(worker, /fcm\.googleapis\.com\/v1\/projects/);
+  assert.match(hub, /api\/push\/announcement/);
+  assert.match(hub, /doc\.data\(\)\['founderName'\]/);
+  assert.match(rules, /allow create: if false/);
+});
+
+test("Scheduled @EVERYONE announcements have a Cloudflare cron delivery handler", () => {
+  assert.match(worker, /async scheduled\(controller, env, ctx\)/);
+  assert.match(worker, /dispatchScheduledKavelyntAnnouncements/);
+});

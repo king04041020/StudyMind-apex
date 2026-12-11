@@ -59,6 +59,15 @@ jobs:
       - name: Vérifier la syntaxe du Worker IA
         run: node --check worker.js
 
+      - name: Exécuter les tests de régression KAVELYNT
+        run: node --test tests/*.test.mjs
+
+      - name: Compiler les Cloud Functions Firebase
+        working-directory: functions
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
       - name: Regenerer une icone Android PNG saine
         run: |
           python -m pip install --user pillow

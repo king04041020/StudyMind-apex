@@ -2,6 +2,14 @@ name: Build and deploy Kavelynt Web (PWA)
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "web/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/build-web.yml"
   push:
     branches: [main]
     paths:
@@ -43,7 +51,32 @@ jobs:
           test -n "$FIREBASE_WEB_API_KEY"
           test -n "$FIREBASE_WEB_APP_ID"
           test -n "$FIREBASE_WEB_MESSAGING_SENDER_ID"
+      - name: Configure Firebase Messaging service worker
+        env:
+          FIREBASE_WEB_API_KEY: ${{ secrets.FIREBASE_WEB_API_KEY }}
+          FIREBASE_WEB_APP_ID: ${{ secrets.FIREBASE_WEB_APP_ID }}
+          FIREBASE_WEB_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_WEB_MESSAGING_SENDER_ID }}
+          FIREBASE_WEB_AUTH_DOMAIN: ${{ secrets.FIREBASE_WEB_AUTH_DOMAIN }}
+          FIREBASE_WEB_STORAGE_BUCKET: ${{ secrets.FIREBASE_WEB_STORAGE_BUCKET }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          path = Path('web/firebase-messaging-sw.js')
+          content = path.read_text()
+          replacements = {
+            '__FIREBASE_WEB_API_KEY__': os.environ['FIREBASE_WEB_API_KEY'],
+            '__FIREBASE_WEB_APP_ID__': os.environ['FIREBASE_WEB_APP_ID'],
+            '__FIREBASE_WEB_MESSAGING_SENDER_ID__': os.environ['FIREBASE_WEB_MESSAGING_SENDER_ID'],
+            '__FIREBASE_WEB_AUTH_DOMAIN__': os.environ.get('FIREBASE_WEB_AUTH_DOMAIN', ''),
+            '__FIREBASE_WEB_STORAGE_BUCKET__': os.environ.get('FIREBASE_WEB_STORAGE_BUCKET', ''),
+          }
+          for key, value in replacements.items(): content = content.replace(key, value)
+          path.write_text(content)
+          PY
       - name: Build Flutter web for GitHub Pages
+        env:
+          FCM_WEB_VAPID_KEY: ${{ secrets.FCM_WEB_VAPID_KEY }}
         run: |
           flutter build web --release --no-tree-shake-icons --base-href /StudyMind-apex/ \
             --dart-define=FIREBASE_WEB_API_KEY=${{ secrets.FIREBASE_WEB_API_KEY }} \
@@ -52,7 +85,8 @@ jobs:
             --dart-define=FIREBASE_WEB_PROJECT_ID=studymind-4f791 \
             --dart-define=FIREBASE_WEB_AUTH_DOMAIN=${{ secrets.FIREBASE_WEB_AUTH_DOMAIN }} \
             --dart-define=FIREBASE_WEB_STORAGE_BUCKET=${{ secrets.FIREBASE_WEB_STORAGE_BUCKET }} \
-            --dart-define=FIREBASE_WEB_MEASUREMENT_ID=${{ secrets.FIREBASE_WEB_MEASUREMENT_ID }}
+            --dart-define=FIREBASE_WEB_MEASUREMENT_ID=${{ secrets.FIREBASE_WEB_MEASUREMENT_ID }}  \
+            --dart-define=FCM_WEB_VAPID_KEY=${{ secrets.FCM_WEB_VAPID_KEY }}
       - name: Validate web output
         run: |
           set -e
@@ -67,6 +101,7 @@ jobs:
           path: build/web
 
   deploy:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     needs: build
     permissions:
