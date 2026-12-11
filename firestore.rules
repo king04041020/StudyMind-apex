@@ -316,15 +316,9 @@ service cloud.firestore {
 
     match /systemAnnouncements/{announcementId} {
       allow read: if signedIn();
-      allow create: if false; // Les annonces globales sont créées exclusivement par la Cloud Function FCM.
-        && request.resource.data.message is string
-        && request.resource.data.message.size() <= 1200
-        && request.resource.data.active == true
-        && request.resource.data.announcementType in ['message', 'event']
-        && (!('startsAt' in request.resource.data) || request.resource.data.startsAt == null || request.resource.data.startsAt is timestamp)
-        && (!('expiresAt' in request.resource.data) || request.resource.data.expiresAt == null || request.resource.data.expiresAt is timestamp)
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.createdAt == request.time;
+      // Les annonces globales sont créées exclusivement par le Worker FCM avec le SDK Admin.
+      // Le SDK Admin contourne les règles Firestore; aucun client ne peut créer une annonce.
+      allow create: if false;
       allow update, delete: if isFounder();
       match /reads/{readerUid} {
         allow read: if isFounder() || (signedIn() && request.auth.uid == readerUid);
