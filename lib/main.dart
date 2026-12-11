@@ -464,6 +464,11 @@ class _KavelyntAppState extends State<KavelyntApp> {
   void initState() {
     super.initState();
     _loadData();
+    if (kIsWeb && Uri.base.queryParameters['openNotifications'] == '1') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => const KavelyntNotificationsPage()));
+      });
+    }
     FirebaseAuth.instance.authStateChanges().listen((user) {
       if (user != null) {
         PushNotifications.initialize(onNotificationTap: () {
