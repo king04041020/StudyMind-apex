@@ -85,6 +85,17 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time;
       }
 
+      match /pushTokens/{tokenId} {
+        allow read, delete: if owns(userId);
+        allow create, update: if owns(userId)
+          && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+          && request.resource.data.token is string
+          && request.resource.data.token.size() >= 20
+          && request.resource.data.token.size() <= 4096
+          && request.resource.data.platform in ['web', 'android', 'ios', 'macos', 'windows', 'linux', 'fuchsia']
+          && request.resource.data.updatedAt == request.time;
+      }
+
       match /profile/{profileId} {
         allow read: if owns(userId) && profileId == 'main';
         allow create, update: if owns(userId)
