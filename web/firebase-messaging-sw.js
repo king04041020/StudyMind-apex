@@ -16,7 +16,7 @@ const messaging = firebase.messaging();
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = new URL('./', self.location.href).toString();
+  const target = new URL('./?openNotifications=1', self.location.href).toString();
   event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
     for (const client of windows) {
       if ('focus' in client) {
