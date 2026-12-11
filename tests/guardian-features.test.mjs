@@ -134,27 +134,24 @@ test("Login password visibility can be toggled without changing the password val
 
 test("FCM registration is permission-based and scoped to the signed-in user", async () => {
   const push = await readFile(new URL("../lib/push_notifications.dart", import.meta.url), "utf8");
-  const functions = await readFile(new URL("../functions/src/index.ts", import.meta.url), "utf8");
   assert.match(push, /requestPermission/);
-  assert.match(push, /httpsCallable\('registerPushToken'\)/);
-  assert.match(functions, /export const registerPushToken = onCall/);
-  assert.match(functions, /collection\('users'\)\.doc\(uid\)\.collection\('pushTokens'\)/);
+  assert.match(push, /collection\('pushTokens'\)/);
+  assert.match(push, /sha256\.convert/);
+  assert.match(rules, /match \/pushTokens\/{tokenId}/);
+  assert.match(rules, /allow create, update: if owns\(userId\)/);
 });
 
-test("Only the founder can send global announcements and the founder name is pushed", async () => {
-  const functions = await readFile(new URL("../functions/src/index.ts", import.meta.url), "utf8");
-  assert.match(functions, /export const sendGlobalAnnouncement = onCall/);
-  assert.match(functions, /requireFounder\(uid\)/);
-  assert.match(functions, /founderName/);
-  assert.match(functions, /sendEachForMulticast/);
-  assert.match(hub, /httpsCallable\('sendGlobalAnnouncement'\)/);
+test("Only the founder can send global announcements and the founder name is pushed", () => {
+  assert.match(worker, /url\.pathname === "\/api\/push\/announcement"/);
+  assert.match(worker, /if \(!isFounder\) return respond\(\{ error: "Action réservée au fondateur\."/);
+  assert.match(worker, /founderName/);
+  assert.match(worker, /fcm\.googleapis\.com\/v1\/projects/);
+  assert.match(hub, /api\/push\/announcement/);
   assert.match(hub, /doc\.data\(\)\['founderName'\]/);
   assert.match(rules, /allow create: if false/);
 });
 
-test("Web push worker is present and includes a notification click handler", async () => {
-  const worker = await readFile(new URL("../web/firebase-messaging-sw.js", import.meta.url), "utf8");
-  assert.match(worker, /firebase-messaging-compat\.js/);
-  assert.match(worker, /onBackgroundMessage/);
-  assert.match(worker, /notificationclick/);
+test("Scheduled @EVERYONE announcements have a Cloudflare cron delivery handler", () => {
+  assert.match(worker, /async scheduled\(controller, env, ctx\)/);
+  assert.match(worker, /dispatchScheduledKavelyntAnnouncements/);
 });
