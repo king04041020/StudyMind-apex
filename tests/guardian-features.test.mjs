@@ -123,3 +123,38 @@ test("Only the founder can directly choose a complete Guardian identity without 
   assert.match(rules, /isFounder\(\)[\s\S]*affectedKeys\(\)\.hasOnly\(\['species', 'elementCount', 'elements', 'updatedAt'\]\)/);
   assert.match(rules, /request\.resource\.data\.elements\.size\(\) == request\.resource\.data\.elementCount/);
 });
+
+
+test("Login password visibility can be toggled without changing the password value", () => {
+  assert.match(main, /bool _showPassword = false/);
+  assert.match(main, /obscureText: !_showPassword/);
+  assert.match(main, /Icons\.visibility_off : Icons\.visibility/);
+  assert.match(main, /_showPassword = !_showPassword/);
+});
+
+test("FCM registration is permission-based and scoped to the signed-in user", async () => {
+  const push = await readFile(new URL("../lib/push_notifications.dart", import.meta.url), "utf8");
+  const functions = await readFile(new URL("../functions/src/index.ts", import.meta.url), "utf8");
+  assert.match(push, /requestPermission/);
+  assert.match(push, /httpsCallable\('registerPushToken'\)/);
+  assert.match(functions, /export const registerPushToken = onCall/);
+  assert.match(functions, /collection\('users'\)\.doc\(uid\)\.collection\('pushTokens'\)/);
+});
+
+test("Only the founder can send global announcements and the founder name is pushed", async () => {
+  const functions = await readFile(new URL("../functions/src/index.ts", import.meta.url), "utf8");
+  assert.match(functions, /export const sendGlobalAnnouncement = onCall/);
+  assert.match(functions, /requireFounder\(uid\)/);
+  assert.match(functions, /founderName/);
+  assert.match(functions, /sendEachForMulticast/);
+  assert.match(hub, /httpsCallable\('sendGlobalAnnouncement'\)/);
+  assert.match(hub, /doc\.data\(\)\['founderName'\]/);
+  assert.match(rules, /allow create: if false/);
+});
+
+test("Web push worker is present and includes a notification click handler", async () => {
+  const worker = await readFile(new URL("../web/firebase-messaging-sw.js", import.meta.url), "utf8");
+  assert.match(worker, /firebase-messaging-compat\.js/);
+  assert.match(worker, /onBackgroundMessage/);
+  assert.match(worker, /notificationclick/);
+});
