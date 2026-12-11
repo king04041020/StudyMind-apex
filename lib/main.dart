@@ -19,6 +19,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'push_notifications.dart';
 import 'guardian_hub.dart';
 import 'app_text.dart';
 import 'flashcards.dart';
@@ -463,6 +464,13 @@ class _KavelyntAppState extends State<KavelyntApp> {
   void initState() {
     super.initState();
     _loadData();
+    FirebaseAuth.instance.authStateChanges().listen((user) {
+      if (user != null) {
+        PushNotifications.initialize(onNotificationTap: () {
+          _navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => const KavelyntNotificationsPage()));
+        });
+      }
+    });
   }
 
   Future<void> _loadData() async {
@@ -3744,6 +3752,7 @@ class _FirebaseLoginPageState extends State<FirebaseLoginPage> {
   final _pseudo = TextEditingController();
   String _gender = 'Je préfère ne pas répondre';
   bool _register = false;
+  bool _showPassword = false;
   bool _busy = false;
   String? _error;
   Future<void> _submit() async {
@@ -3785,7 +3794,7 @@ class _FirebaseLoginPageState extends State<FirebaseLoginPage> {
           const SizedBox(height: 12),
         ],
         TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: _uiText('Adresse e-mail'), border: OutlineInputBorder())),
-        const SizedBox(height: 12), TextField(controller: _password, obscureText: true, decoration: InputDecoration(labelText: _uiText('Mot de passe'), border: OutlineInputBorder())),
+        const SizedBox(height: 12), TextField(controller: _password, obscureText: !_showPassword, decoration: InputDecoration(labelText: _uiText('Mot de passe'), border: const OutlineInputBorder(), suffixIcon: IconButton(tooltip: _showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe', icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility), onPressed: () => setState(() => _showPassword = !_showPassword)))),
         if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: KText(_error!, style: const TextStyle(color: Colors.redAccent))),
         const SizedBox(height: 18), FilledButton(onPressed: _busy ? null : _submit, child: _busy ? const CircularProgressIndicator() : KText(_register ? 'Créer le compte' : 'Se connecter')),
         TextButton(onPressed: _busy ? null : () => setState(() { _register = !_register; _error = null; }), child: KText(_register ? 'J’ai déjà un compte' : 'Créer un compte')),
