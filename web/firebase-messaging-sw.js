@@ -12,15 +12,7 @@ firebase.initializeApp({
 });
 
 const messaging = firebase.messaging();
-messaging.onBackgroundMessage((payload) => {
-  const title = payload.notification?.title || payload.data?.founderName || 'KAVELYNT';
-  const options = {
-    body: payload.notification?.body || '',
-    icon: 'icons/Icon-192.png',
-    data: payload.data || {}
-  };
-  self.registration.showNotification(title, options);
-});
+// FCM displays notification-payload messages automatically while the app is in the background.
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
