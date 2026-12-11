@@ -3,7 +3,7 @@ function fcmBase64Url(value) {
   const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
   let binary = "";
   for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 
 async function getFcmAccessToken(env) {
@@ -22,7 +22,7 @@ async function getFcmAccessToken(env) {
       iat: now,
       exp: now + 3600
     }));
-  const pem = String(account.private_key).replace(/\\n/g, "\n").replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\s/g, "");
+  const pem = String(account.private_key).replace(/\\n/g, "\n").replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
   const keyBytes = Uint8Array.from(atob(pem), (char) => char.charCodeAt(0));
   const privateKey = await crypto.subtle.importKey(
     "pkcs8", keyBytes, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]
@@ -115,7 +115,7 @@ async function sendKavelyntPush(accessToken, projectId, announcementId, announce
         if (response.ok) return { ok: true };
         if (result.error?.details?.some((detail) => detail.errorCode === "UNREGISTERED") ||
             result.error?.status === "NOT_FOUND") {
-          await fcmFirestoreRequest(accessToken, projectId, "/" + entry.name.replace(/^projects\\/[^/]+\\/databases\\/[^/]+\\/documents\\//, ""), { method: "DELETE" }).catch(() => {});
+          await fcmFirestoreRequest(accessToken, projectId, "/" + entry.name.replace(/^projects\/[^/]+\/databases\/[^/]+\/documents\//, ""), { method: "DELETE" }).catch(() => {});
         }
         return { ok: false };
       } catch (_) { return { ok: false }; }
@@ -179,7 +179,10 @@ async function dispatchScheduledKavelyntAnnouncements(env) {
 
 // Kavelynt AI Worker — covered by automated authenticated end-to-end tests.
 export default {
-  async scheduled(controller, env, ctx) {\n    ctx.waitUntil(dispatchScheduledKavelyntAnnouncements(env).catch((error) => console.error('Scheduled FCM delivery failed', error)));\n  },\n  async fetch(request, env) {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(dispatchScheduledKavelyntAnnouncements(env).catch((error) => console.error("Scheduled FCM delivery failed", error)));
+  },
+    async fetch(request, env) {
     const cors = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
