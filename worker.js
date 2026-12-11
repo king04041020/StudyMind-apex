@@ -147,15 +147,9 @@ async function dispatchScheduledKavelyntAnnouncements(env) {
       structuredQuery: {
         from: [{ collectionId: "systemAnnouncements" }],
         where: {
-          compositeFilter: {
-            op: "AND",
-            filters: [
-              { fieldFilter: { field: { fieldPath: "pushStatus" }, op: "EQUAL", value: { stringValue: "pending" } } },
-              { fieldFilter: { field: { fieldPath: "startsAt" }, op: "LESS_THAN_OR_EQUAL", value: { timestampValue: now } } }
-            ]
-          }
+          fieldFilter: { field: { fieldPath: "pushStatus" }, op: "EQUAL", value: { stringValue: "pending" } }
         },
-        limit: 50
+        limit: 100
       }
     })
   });
@@ -164,6 +158,8 @@ async function dispatchScheduledKavelyntAnnouncements(env) {
     if (!doc?.name) continue;
     const id = doc.name.split("/").pop();
     const fields = doc.fields || {};
+    const startsAt = Date.parse(fields.startsAt?.timestampValue || "");
+    if (!Number.isFinite(startsAt) || startsAt > Date.now()) continue;
     const announcement = {
       message: fields.message?.stringValue || "",
       founderName: fields.founderName?.stringValue || "Fondateur",
