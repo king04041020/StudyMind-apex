@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'app_text.dart';
@@ -544,15 +543,25 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
     setState(() { _busy = true; _status = null; });
     try {
       if (_announcementStartsAt != null && _announcementExpiresAt != null && _announcementExpiresAt!.isBefore(_announcementStartsAt!)) throw Exception('La fin de l’événement doit suivre son début.');
-      final result = await FirebaseFunctions.instance.httpsCallable('sendGlobalAnnouncement').call({
-        'message': _announcement.text.trim().substring(0, math.min(1200, _announcement.text.trim().length)),
-        'announcementType': _announcementType,
-        'startsAt': _announcementStartsAt?.millisecondsSinceEpoch,
-        'expiresAt': _announcementExpiresAt?.millisecondsSinceEpoch,
-      });
+      final user = FirebaseAuth.instance.currentUser;
+      final token = await user?.getIdToken();
+      if (user == null || token == null || token.isEmpty) throw Exception('Connexion Firebase requise.');
+      final response = await http.post(
+        Uri.parse('https://studymind-assistant-2026.kayumbagradel05.workers.dev/api/push/announcement'),
+        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
+        body: jsonEncode({
+          'message': _announcement.text.trim().substring(0, math.min(1200, _announcement.text.trim().length)),
+          'announcementType': _announcementType,
+          'startsAt': _announcementStartsAt?.millisecondsSinceEpoch,
+          'expiresAt': _announcementExpiresAt?.millisecondsSinceEpoch,
+        }),
+      ).timeout(const Duration(seconds: 45));
+      final data = jsonDecode(response.body);
+      if (response.statusCode != 200 || data is! Map) {
+        throw Exception(data is Map ? (data['error']?.toString() ?? 'Envoi de l’annonce impossible.') : 'Réponse du serveur invalide.');
+      }
       _announcement.clear();
-      final data = result.data;
-      final scheduled = data is Map && data['scheduled'] == true;
+      final scheduled = data['scheduled'] == true;
       setState(() => _status = scheduled
           ? 'Annonce enregistrée : elle sera envoyée à tous au début prévu.'
           : 'Annonce envoyée aux appareils enregistrés et ajoutée au centre de notifications.');
