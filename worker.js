@@ -169,7 +169,7 @@ async function dispatchScheduledKavelyntAnnouncements(env) {
       founderName: fields.founderName?.stringValue || "Fondateur",
       announcementType: fields.announcementType?.stringValue || "message"
     };
-    await fcmFirestoreRequest(accessToken, projectId, "/systemAnnouncements/" + id, {
+    await fcmFirestoreRequest(accessToken, projectId, "/systemAnnouncements/" + id + "?updateMask.fieldPaths=pushStatus", {
       method: "PATCH",
       body: JSON.stringify({ fields: { pushStatus: { stringValue: "sending" } } })
     });
