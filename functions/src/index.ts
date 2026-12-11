@@ -1,5 +1,6 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getMessaging } from 'firebase-admin/messaging';
+import { getAuth } from 'firebase-admin/auth';
 import { createHash } from 'node:crypto';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { defineSecret, defineString } from 'firebase-functions/params';
@@ -105,7 +106,7 @@ export const assignCompanionIdentity = onCall(async (request) => {
 });
 
 
-async function dispatchGlobalAnnouncement(announcementId: string, data: FirebaseFirestore.DocumentData) {
+async function dispatchGlobalAnnouncement(announcementId: string, data: Record<string, unknown>) {
   const tokenDocs = await db.collectionGroup('pushTokens').get();
   const tokenEntries = tokenDocs.docs
     .map((doc) => ({ ref: doc.ref, token: String(doc.data().token ?? '') }))
@@ -127,7 +128,7 @@ async function dispatchGlobalAnnouncement(announcementId: string, data: Firebase
         announcementType: String(data.announcementType || 'message'),
         route: '/notifications',
       },
-      android: { priority: 'high', notification: { channelId: 'announcements', sound: 'default' } },
+      android: { priority: 'high', notification: { channelId: 'fcm_fallback_notification_channel', sound: 'default' } },
       apns: { payload: { aps: { sound: 'default' } } },
       webpush: {
         notification: {
@@ -192,7 +193,7 @@ export const sendGlobalAnnouncement = onCall(async (request) => {
 
   const profile = await db.collection('users').doc(uid).collection('profile').doc('main').get();
   const profileName = String(profile.data()?.pseudo ?? '').trim();
-  const authUser = await (await import('firebase-admin/auth')).getAuth().getUser(uid);
+  const authUser = await getAuth().getUser(uid);
   const founderName = profileName || String(authUser.displayName ?? '').trim();
   if (!founderName) {
     throw new HttpsError('failed-precondition', 'Ajoute un pseudo à ton profil avant de publier une annonce.');
