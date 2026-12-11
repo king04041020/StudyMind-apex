@@ -106,7 +106,7 @@ async function sendKavelyntPush(accessToken, projectId, announcementId, announce
                   icon: "icons/Icon-192.png",
                   tag: "kavelynt-announcement-" + announcementId
                 },
-                fcmOptions: { link: "https://king04041020.github.io/StudyMind-apex/" }
+                fcmOptions: { link: "https://king04041020.github.io/StudyMind-apex/?openNotifications=1" }
               }
             }
           })
