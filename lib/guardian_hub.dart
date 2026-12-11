@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'app_text.dart';
@@ -543,16 +544,18 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
     setState(() { _busy = true; _status = null; });
     try {
       if (_announcementStartsAt != null && _announcementExpiresAt != null && _announcementExpiresAt!.isBefore(_announcementStartsAt!)) throw Exception('La fin de l’événement doit suivre son début.');
-      await FirebaseFirestore.instance.collection('systemAnnouncements').add({
+      final result = await FirebaseFunctions.instance.httpsCallable('sendGlobalAnnouncement').call({
         'message': _announcement.text.trim().substring(0, math.min(1200, _announcement.text.trim().length)),
         'announcementType': _announcementType,
-        'startsAt': _announcementStartsAt == null ? null : Timestamp.fromDate(_announcementStartsAt!),
-        'expiresAt': _announcementExpiresAt == null ? null : Timestamp.fromDate(_announcementExpiresAt!),
-        'active': true, 'createdAt': FieldValue.serverTimestamp(),
-        'createdBy': FirebaseAuth.instance.currentUser!.uid,
+        'startsAt': _announcementStartsAt?.millisecondsSinceEpoch,
+        'expiresAt': _announcementExpiresAt?.millisecondsSinceEpoch,
       });
       _announcement.clear();
-      setState(() => _status = 'Annonce publiée dans la boîte de notifications KAVELYNT.');
+      final data = result.data;
+      final scheduled = data is Map && data['scheduled'] == true;
+      setState(() => _status = scheduled
+          ? 'Annonce enregistrée : elle sera envoyée à tous au début prévu.'
+          : 'Annonce envoyée aux appareils enregistrés et ajoutée au centre de notifications.');
     } catch (e) { setState(() => _status = e.toString()); }
     finally { if (mounted) setState(() => _busy = false); }
   }
@@ -635,7 +638,10 @@ class _GuardianCommandCenterPageState extends State<GuardianCommandCenterPage> {
             return Column(children: snapshot.data!.docs.map((doc) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: doc.reference.collection('reads').snapshots(),
               builder: (context, reads) => ListTile(
-                title: KavelyntText(doc.data()['message']?.toString() ?? ''),
+                title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  KavelyntText(doc.data()['founderName']?.toString() ?? 'Fondateur', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFFC83D))),
+                  KavelyntText(doc.data()['message']?.toString() ?? ''),
+                ]),
                 subtitle: KavelyntText('${reads.data?.docs.length ?? 0} compte(s) ont ouvert cette annonce'),
               ),
             )).toList());
@@ -669,7 +675,10 @@ class KavelyntNotificationsPage extends StatelessWidget {
           if (announcements.isEmpty) return const Center(child: KavelyntText('Aucune notification pour le moment.'));
           return ListView(children: announcements.map((doc) => Card(child: ListTile(
             leading: const Icon(Icons.notifications_active_outlined),
-            title: KavelyntText(doc.data()['message']?.toString() ?? ''),
+            title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              KavelyntText(doc.data()['founderName']?.toString() ?? 'Fondateur', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFFC83D))),
+              KavelyntText(doc.data()['message']?.toString() ?? ''),
+            ]),
             subtitle: KavelyntText((doc.data()['createdAt'] as Timestamp?)?.toDate().toLocal().toString() ?? ''),
             onTap: () async {
               final receipt = doc.reference.collection('reads').doc(uid);
