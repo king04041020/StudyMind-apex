@@ -21,6 +21,10 @@ on:
       - "worker.js"
       - "wrangler.jsonc"
       - "lib/main.dart"
+      - "firestore.rules"
+      - "firebase.json"
+      - "lib/app_text.dart"
+      - "lib/guardian_hub.dart"
       - "tests/**"
       - ".github/workflows/worker-validation.yml"
 

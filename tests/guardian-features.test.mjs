@@ -58,7 +58,14 @@ test("Founder announcements can be scheduled as messages or events", () => {
   assert.match(hub, /announcementType/);
   assert.match(hub, /startsAt/);
   assert.match(hub, /expiresAt/);
-  assert.match(rules, /announcementType in \['message', 'event'\]/);
+  // Global announcements are created by the Worker with Firebase Admin SDK; clients cannot create them.
+  assert.match(rules, /match \/systemAnnouncements\/{announcementId}/);
+  assert.match(rules, /allow create: if false/);
+  // The Worker validates announcement type and keeps scheduling dates.
+  assert.match(worker, /const announcementType = String\(body\.announcementType \|\| "message"\)/);
+  assert.match(worker, /includes\(announcementType\)/);
+  assert.match(worker, /const startsAtMs = body\.startsAt/);
+  assert.match(worker, /const expiresAtMs = body\.expiresAt/);
 });
 
 
