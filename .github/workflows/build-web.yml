@@ -9,6 +9,8 @@ on:
       - "web/**"
       - "pubspec.yaml"
       - "pubspec.lock"
+      - "firestore.rules"
+      - "tests/**"
       - ".github/workflows/build-web.yml"
   push:
     branches: [main]
