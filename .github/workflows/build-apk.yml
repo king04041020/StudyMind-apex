@@ -16,6 +16,8 @@ on:
       - "lib/**"
       - "android/**"
       - "worker.js"
+      - "firestore.rules"
+      - "tests/**"
       - ".github/workflows/build-apk.yml"
 
 concurrency:
