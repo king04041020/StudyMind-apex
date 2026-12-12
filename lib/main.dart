@@ -408,16 +408,15 @@ Locale _localeForLanguage(String language) {
 }
 
 bool _hasPositiveAiVerdict(String output) {
+  // Accept one explicit verdict line without requiring it to be the final byte.
+  // Horizontal whitespace prevents the expression from consuming other lines.
   final matches = RegExp(
-    r'^\s*RESULTAT\s*:\s*(BONNE|A_REVOIR)\s*$',
+    r'^[ \\t]*RESULTAT[ \\t]*:[ \\t]*(BONNE|A_REVOIR)[ \\t]*$',
     multiLine: true,
     caseSensitive: false,
   ).allMatches(output).toList();
-  if (matches.length != 1) return false;
-  final match = matches.single;
-  final lastLine = output.trimRight().split('\n').last.trim();
-  return match.group(1)?.toUpperCase() == 'BONNE' &&
-      lastLine.toUpperCase() == 'RESULTAT: BONNE';
+  return matches.length == 1 &&
+      matches.single.group(1)?.toUpperCase() == 'BONNE';
 }
 
 // Kavelynt — application éducative personnalisée.
@@ -1109,13 +1108,39 @@ class _KavelyntAppState extends State<KavelyntApp> {
                 setDialogState(() { checking = true; feedback = 'KING vérifie ta réalisation…'; });
                 try {
                   final courseName = (quest['course'] ?? '').trim().toLowerCase();
-                  final matching = _courses.where((c) => c.name.trim().toLowerCase() == courseName && c.content.trim().length >= 20);
-                  if (matching.isEmpty) throw Exception('Cette quête ne correspond à aucune matière enregistrée. Génère de nouvelles quêtes.');
-                  final course = matching.first;
+                  final matching = _courses.where((c) => c.name.trim().toLowerCase() == courseName);
+                  if (matching.isEmpty) {
+                    throw Exception('La matière associée à cette quête est introuvable. Actualise les quêtes puis réessaie.');
+                  }
+                  final sourceCourse = matching.first;
+                  // A quest can refer to material stored in chapters or sub-points,
+                  // not only to the top-level course text.
+                  final courseParts = <String>[sourceCourse.content];
+                  for (final chapter in sourceCourse.chapters) {
+                    courseParts.add('CHAPITRE : ${chapter.name}');
+                    courseParts.add(chapter.content);
+                    for (final point in chapter.subPoints) {
+                      courseParts.add('SOUS-POINT : ${point.name}');
+                      courseParts.add(point.content);
+                    }
+                  }
+                  final completeCourseContent = courseParts
+                      .where((part) => part.trim().isNotEmpty)
+                      .join('\\n\\n');
+                  if (completeCourseContent.trim().length < 20) {
+                    throw Exception('Ajoute le contenu du cours ou de ses chapitres avant de soumettre cette quête.');
+                  }
+                  final course = Course(
+                    name: sourceCourse.name,
+                    detail: sourceCourse.detail,
+                    icon: sourceCourse.icon,
+                    content: completeCourseContent,
+                    chapters: sourceCourse.chapters,
+                  );
                   final verdict = await _generateStudyContent(
                     task: 'quest_validation',
                     course: course,
-                    answer: 'TITRE DE LA QUÊTE : ${quest['title']}\nOBJECTIF : ${quest['description']}\nRÉPONSE / PREUVE FOURNIE PAR L’ÉLÈVE : ${answerController.text.trim()}',
+                    answer: 'TYPE DE QUÊTE : ${quest['type'] ?? 'Quête'}\\nTITRE DE LA QUÊTE : ${quest['title']}\\nOBJECTIF : ${quest['description']}\\nRÉPONSE / PREUVE FOURNIE PAR L’ÉLÈVE : ${answerController.text.trim()}',
                   );
                   final valid = _hasPositiveAiVerdict(verdict);
                   if (!valid) {
