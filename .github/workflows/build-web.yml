@@ -11,8 +11,6 @@ on:
       - "pubspec.lock"
       - "firestore.rules"
       - "tests/**"
-      - "firestore.rules"
-      - "tests/**"
       - ".github/workflows/build-web.yml"
   push:
     branches: [main]
@@ -91,7 +89,7 @@ jobs:
             --dart-define=FIREBASE_WEB_PROJECT_ID=studymind-4f791 \
             --dart-define=FIREBASE_WEB_AUTH_DOMAIN=${{ secrets.FIREBASE_WEB_AUTH_DOMAIN }} \
             --dart-define=FIREBASE_WEB_STORAGE_BUCKET=${{ secrets.FIREBASE_WEB_STORAGE_BUCKET }} \
-            --dart-define=FIREBASE_WEB_MEASUREMENT_ID=${{ secrets.FIREBASE_WEB_MEASUREMENT_ID }}  \
+            --dart-define=FIREBASE_WEB_MEASUREMENT_ID=${{ secrets.FIREBASE_WEB_MEASUREMENT_ID }} \
             --dart-define=FCM_WEB_VAPID_KEY=${{ secrets.FCM_WEB_VAPID_KEY }}
       - name: Validate web output
         run: |
